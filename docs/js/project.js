@@ -9,6 +9,12 @@ const PROJECT_VERSION = 1;
 let autosaveTimer = null;
 let lastAutosave = '';
 
+function stableSerialize(data) {
+    const stable = { ...data };
+    delete stable.savedAt;
+    return JSON.stringify(stable);
+}
+
 function createProjectData() {
     if (!state.character || !state.params) throw new Error('Scene belum siap.');
     const extras = state.character.children
@@ -44,7 +50,7 @@ export function saveProjectFile() {
         const data = createProjectData();
         downloadJSON(data, 'haegel3d-project.json');
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(data));
-        lastAutosave = JSON.stringify(data);
+        lastAutosave = stableSerialize(data);
         setProjectStatus('Proyek berhasil disimpan.');
     } catch (error) {
         console.error('Gagal menyimpan proyek:', error);
@@ -62,7 +68,7 @@ export async function openProjectFile(file) {
         restoreProjectData(data);
         const serialized = JSON.stringify(data);
         localStorage.setItem(AUTOSAVE_KEY, serialized);
-        lastAutosave = serialized;
+        lastAutosave = stableSerialize(data);
         setProjectStatus('Proyek berhasil dibuka.');
     } catch (error) {
         console.error('Gagal membuka proyek:', error);
@@ -92,7 +98,8 @@ function restoreProjectData(data) {
             .forEach((child) => {
                 child.traverse((node) => {
                     if (node.isMesh) {
-                        if (node.geometry) node.geometry.dispose();
+                        // Geometry duplikat berbagi referensi dengan mesh sumber;
+                        // jangan dispose agar objek asli tetap bisa dirender.
                         if (node.material) {
                             const materials = Array.isArray(node.material) ? node.material : [node.material];
                             materials.forEach((material) => material.dispose());
@@ -133,7 +140,7 @@ export function startProjectAutosave() {
         if (saved) {
             const data = JSON.parse(saved);
             restoreProjectData(data);
-            lastAutosave = saved;
+            lastAutosave = stableSerialize(data);
             setProjectStatus('Autosave dipulihkan.');
         }
     } catch (error) {
@@ -142,9 +149,11 @@ export function startProjectAutosave() {
     }
     autosaveTimer = setInterval(() => {
         try {
-            const serialized = JSON.stringify(createProjectData());
+            const data = createProjectData();
+            const serialized = stableSerialize(data);
             if (serialized === lastAutosave) return;
-            localStorage.setItem(AUTOSAVE_KEY, serialized);
+            data.savedAt = new Date().toISOString();
+            localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(data));
             lastAutosave = serialized;
             setProjectStatus('Semua perubahan tersimpan otomatis.');
         } catch (error) {
