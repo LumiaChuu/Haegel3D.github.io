@@ -9,8 +9,11 @@ import { forEachPartMaterial } from './character.js';
 
 export function createEnvironmentCanvas(preset) {
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 512;
+    // Resolusi adaptif: HP kecil memakai canvas lebih kecil agar PMREM
+    // lebih cepat & hemat memori (hasil visual nyaris sama).
+    const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 480;
+    canvas.width = smallScreen ? 512 : 1024;
+    canvas.height = smallScreen ? 256 : 512;
     const ctx = canvas.getContext('2d');
 
     function panel(x, y, w, h, color) {

@@ -20,6 +20,49 @@ export function setupGUI() {
     toggleButton.addEventListener('click', toggleGUI);
     guiContainer.insertBefore(toggleButton, guiContainer.firstChild);
 
+    // Panel bisa digeser ke posisi mana pun (sentuhan & mouse) agar tidak
+    // menutupi karakter. Drag terdeteksi dari gerakan > 6px; klik biasa
+    // tetap memicu toggle buka/tutup.
+    let drag = null;
+    toggleButton.addEventListener('pointerdown', (e) => {
+        const rect = guiContainer.getBoundingClientRect();
+        drag = {
+            startX: e.clientX, startY: e.clientY,
+            left: rect.left, top: rect.top,
+            moved: false, pointerId: e.pointerId
+        };
+        toggleButton.setPointerCapture(e.pointerId);
+    });
+    toggleButton.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) > 6) drag.moved = true;
+        if (!drag.moved) return;
+        const w = guiContainer.offsetWidth;
+        const h = guiContainer.offsetHeight;
+        let left = drag.left + dx;
+        let top = drag.top + dy;
+        left = Math.max(0, Math.min(left, window.innerWidth - w));
+        top = Math.max(0, Math.min(top, window.innerHeight - h));
+        guiContainer.style.left = left + 'px';
+        guiContainer.style.right = 'auto';
+        guiContainer.style.top = top + 'px';
+        guiContainer.style.bottom = 'auto';
+        guiContainer.style.width = w + 'px';
+    });
+    toggleButton.addEventListener('pointerup', (e) => {
+        if (!drag || e.pointerId !== drag.pointerId) return;
+        const wasDrag = drag.moved;
+        drag = null;
+        // Drag berakhir: cegah klik toggle ikut terpicu
+        if (wasDrag) {
+            e.preventDefault();
+            toggleButton.addEventListener('click', (ev) => ev.stopPropagation(), { once: true });
+        }
+    });
+    toggleButton.addEventListener('pointercancel', () => { drag = null; });
+
     // Setup lil-gui di dalam #gui (bukan autoPlace ke body)
     state.gui = new GUI({ container: document.getElementById('gui'), title: 'Kontrol' });
     state.params = getDefaultParams();

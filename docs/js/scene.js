@@ -16,16 +16,21 @@ export function init() {
     const { width, height } = getViewportSize();
     state.camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
     state.renderer = new THREE.WebGLRenderer({ antialias: true });
-    // Batasi pixelRatio (post-processing mahal di layar HiDPI/mobile)
-    state.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    state.renderer.setPixelRatio(getPixelRatioLimit());
     state.renderer.setSize(width, height);
     state.renderer.shadowMap.enabled = true;
+    // Catatan: antialias renderer dibiarkan true karena render langsung
+    // (post-processing nonaktif) membutuhkannya; jalur composer memakai
+    // render target MSAA sendiri sehingga MSAA ganda hanya terjadi
+    // sesaat — biaya GPU-nya kecil dibanding manfaat edge yang mulus.
     document.getElementById('scene').appendChild(state.renderer.domElement);
 
     state.character = createCharacter();
     state.scene.add(state.character);
 
-    state.camera.position.z = 5;
+    // Posisi kamera awal dihitung dari aspek layar agar karakter
+    // terisi proporsional di semua device (lihat frameCamera).
+    frameCamera(true);
 
     // Tambahkan pencahayaan
     // r155+: intensitas lampu memakai satuan fisik secara default
@@ -55,8 +60,17 @@ export function init() {
     state.controls = new OrbitControls(state.camera, state.renderer.domElement);
     state.controls.enableDamping = true;
     state.controls.dampingFactor = 0.25;
-    state.controls.minDistance = 2;
-    state.controls.maxDistance = 15;
+    state.controls.minDistance = 1.2;
+    state.controls.maxDistance = 12;
+    // Target di tengah karakter (karakter membentang y ≈ -1.2 .. +1.15)
+    state.controls.target.set(0, 0, 0);
+
+    // Jeda render otomatis saat tab/aplikasi tidak terlihat (hemat baterai)
+    document.addEventListener('visibilitychange', () => {
+        if (state.renderer) {
+            state.renderer.setAnimationLoop(document.hidden ? null : animate);
+        }
+    });
 
     setupGUI();
     setupPostProcessing();
@@ -65,12 +79,12 @@ export function init() {
     // sebelumnya slider GUI tampil default tapi scene memakai nilai lain.
     applyPreset();
     updateGUIPosition();
-    animate();
+    // setAnimationLoop: loop render yang direkomendasikan Three.js
+    // (sinkron dengan XR & lebih efisien daripada requestAnimationFrame)
+    state.renderer.setAnimationLoop(animate);
 }
 
 export function animate() {
-    requestAnimationFrame(animate);
-
     const { character, controls, renderer, scene, camera, params } = state;
     // Guard params juga: destructure params.idleAnimation pada params null
     // akan crash di tiap frame (mis. bila init gagal di tengah jalan).
@@ -110,6 +124,8 @@ export function onWindowResize() {
     const { width, height } = getViewportSize();
     state.camera.aspect = width / height;
     state.camera.updateProjectionMatrix();
+    // PixelRatio bisa berubah saat pindah monitor / zoom browser
+    state.renderer.setPixelRatio(getPixelRatioLimit());
     state.renderer.setSize(width, height);
     if (state.composer) {
         // EffectComposer punya pixelRatio sendiri; tanpa ini output
@@ -119,10 +135,52 @@ export function onWindowResize() {
     }
 
     // Perbarui ukuran dan posisi GUI.
-    // Posisi kamera sengaja tidak direset di sini: OrbitControls yang
-    // mengelolanya, dan me-reset position.z tiap resize membuat kamera
-    // loncat saat pengguna sedang zoom/pan.
+    // Posisi kamera tidak direset di sini (OrbitControls yang mengelolanya)
+    // — kecuali bila jarak kamera kini di luar rentang framing yang masuk
+    // akal untuk aspek baru (mis. karakter jadi tidak terlihat setelah
+    // rotasi layar), maka jarak disesuaikan tanpa mengubah arah pandang.
+    frameCamera(false);
     updateGUIPosition();
+}
+
+// Batas pixelRatio adaptif per device: layar kecil/HP dibatasi lebih rendah
+// agar post-processing tidak membebani GPU, desktop tetap tajam.
+function getPixelRatioLimit() {
+    const dpr = window.devicePixelRatio || 1;
+    const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 480;
+    const lowMemory = (navigator.deviceMemory && navigator.deviceMemory <= 2);
+    if (smallScreen || lowMemory) return Math.min(dpr, 1.5);
+    return Math.min(dpr, 2);
+}
+
+// Hitung jarak kamera agar karakter (tinggi total ≈ 2.3 unit) terisi
+// proporsional di layar portrait maupun landscape. Di layar portrait
+// jarak diperbesar mengikuti FOV horizontal yang sempit; di landscape
+// jarak dikecilkan agar karakter tidak terlalu kecil.
+function frameCamera(initial) {
+    if (!state.camera) return;
+    const { width, height } = getViewportSize();
+    if (!width || !height) return;
+    const aspect = width / height;
+    const vFov = THREE.MathUtils.degToRad(state.camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const targetHeight = 2.3;
+    const margin = 1.35;
+    const distV = targetHeight / (2 * Math.tan(vFov / 2));
+    const distH = targetHeight / (2 * Math.tan(hFov / 2));
+    const ideal = Math.max(distV, distH) * margin;
+
+    if (initial) {
+        state.camera.position.set(0, 0, ideal);
+        return;
+    }
+    // Saat resize: hanya sesuaikan bila jarak kamera saat ini jauh dari
+    // ideal (mis. setelah rotasi), agar zoom manual pengguna tidak dilawan.
+    const current = state.camera.position.length();
+    if (current < ideal * 0.45 || current > ideal * 2.2) {
+        const dir = state.camera.position.clone().normalize();
+        state.camera.position.copy(dir.multiplyScalar(ideal));
+    }
 }
 
 // Ukuran area tampil scene (#scene). Fallback ke ukuran jendela bila

@@ -23,8 +23,10 @@ export function setupPostProcessing() {
     const camera = state.camera;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
 
+    // MSAA 4x di desktop; HP layar kecil cukup 2x agar frame rate stabil
+    const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 480;
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, {
-        samples: 4,
+        samples: smallScreen ? 2 : 4,
         type: THREE.HalfFloatType
     });
     state.composer = new EffectComposer(renderer, rt);
