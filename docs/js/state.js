@@ -14,7 +14,16 @@ export const state = {
     composer: null,
     bloomPass: null,
     params: null,
-    environmentRenderTarget: null
+    environmentRenderTarget: null,
+    // --- Fitur editor ala Blender (lihat editor.js) ---
+    transformControls: null,   // gizmo geser/putar/skala
+    selected: null,            // mesh terpilih (bagian tubuh / duplikat)
+    selectionHelper: null,     // BoxHelper penanda seleksi
+    groundPlane: null,         // lantai (untuk toggle grid)
+    gridHelper: null,          // grid ala Blender
+    axesHelper: null,          // sumbu X/Y/Z
+    onSelectionChange: null,   // callback UI (outliner, panel transform)
+    onHistoryChange: null      // callback UI (status undo/redo)
 };
 
 export const STORAGE_KEY = 'haegel3d-preset';
@@ -33,6 +42,7 @@ export function getDefaultParams() {
         positionY: 0,
         positionZ: 0,
         wireframe: false,
+        shading: 'material',
         shape: 'Box',
         roughness: 0.5,
         metalness: 0.5,

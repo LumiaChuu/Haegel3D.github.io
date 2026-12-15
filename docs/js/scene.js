@@ -7,6 +7,7 @@ import { createCharacter } from './character.js';
 import { setupGUI, updateGUIPosition } from './gui.js';
 import { setupPostProcessing } from './postprocessing.js';
 import { applyPreset } from './preset.js';
+import { setupEditor } from './editor.js';
 
 export function init() {
     state.scene = new THREE.Scene();
@@ -52,6 +53,18 @@ export function init() {
     plane.position.y = -1.25;
     plane.receiveShadow = true;
     state.scene.add(plane);
+    state.groundPlane = plane;
+
+    // Grid & sumbu ala Blender (toggle lewat panel editor / tombol Grid).
+    // Grid menggantikan lantai polos saat aktif.
+    state.gridHelper = new THREE.GridHelper(10, 20, 0x888888, 0x444444);
+    state.gridHelper.position.y = -1.24;
+    state.gridHelper.visible = false;
+    state.scene.add(state.gridHelper);
+    state.axesHelper = new THREE.AxesHelper(3);
+    state.axesHelper.position.y = -1.24;
+    state.axesHelper.visible = false;
+    state.scene.add(state.axesHelper);
 
     // Set background color
     state.scene.background = new THREE.Color(0x000000);
@@ -73,6 +86,7 @@ export function init() {
     });
 
     setupGUI();
+    setupEditor();
     setupPostProcessing();
     // Terapkan seluruh params default ke scene (material, shadow, lighting,
     // environment, post-processing) agar kondisi awal sesuai panel GUI —
@@ -95,20 +109,32 @@ export function animate() {
         controls.update();
     }
 
-    // Animasi idle (napas): offset aditif dari params,
-    // sehingga slider Position Y / Scale Y tetap berfungsi normal.
-    if (params.idleAnimation) {
-        const t = performance.now() * 0.001 * params.idleSpeed;
-        const breath = Math.sin(t * 2) * params.idleAmplitude;
-        character.position.y = params.positionY + breath;
-        character.scale.y = params.scaleY * (1 + breath * 0.3);
-    } else {
-        character.position.y = params.positionY;
-        character.scale.y = params.scaleY;
+    // Transform grup karakter hanya dikendalikan params bila gizmo tidak
+    // sedang menempel padanya — saat gizmo aktif, pengguna yang mengontrol
+    // (mis. memutar karakter), dan params disinkronkan dari gizmo.
+    const gizmoOnCharacter = state.transformControls &&
+        state.transformControls.object === character;
+    if (!gizmoOnCharacter) {
+        // Animasi idle (napas): offset aditif dari params,
+        // sehingga slider Position Y / Scale Y tetap berfungsi normal.
+        if (params.idleAnimation) {
+            const t = performance.now() * 0.001 * params.idleSpeed;
+            const breath = Math.sin(t * 2) * params.idleAmplitude;
+            character.position.y = params.positionY + breath;
+            character.scale.y = params.scaleY * (1 + breath * 0.3);
+        } else {
+            character.position.y = params.positionY;
+            character.scale.y = params.scaleY;
+        }
+
+        if (params.autoRotate) {
+            character.rotation.y += params.autoRotateSpeed * 0.01;
+        }
     }
 
-    if (params.autoRotate) {
-        character.rotation.y += params.autoRotateSpeed * 0.01;
+    // Penanda seleksi mengikuti objek terpilih (termasuk saat dianimasikan)
+    if (state.selectionHelper && state.selectionHelper.visible && state.selected) {
+        state.selectionHelper.update();
     }
 
     if (params.postProcessing && state.composer) {

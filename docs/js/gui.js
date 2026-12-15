@@ -9,6 +9,8 @@ import { applyEnvironment } from './environment.js';
 import { applyPostProcessing } from './postprocessing.js';
 import { exportGLTF } from './exporter.js';
 import { savePreset, loadPreset, resetToDefaults } from './preset.js';
+import { setTransformMode, setView, toggleShading, duplicateSelected, deleteSelected } from './editor.js';
+import { undo, redo } from './history.js';
 
 export function setupGUI() {
     const guiContainer = document.getElementById('gui-container');
@@ -162,6 +164,32 @@ export function setupGUI() {
     presetFolder.add({ savePreset }, 'savePreset').name('Simpan Preset');
     presetFolder.add({ loadPreset }, 'loadPreset').name('Muat Preset');
     presetFolder.add({ resetToDefaults }, 'resetToDefaults').name('Reset ke Default');
+
+    // Folder Editor ala Blender (gizmo, sudut pandang, undo/redo)
+    const editorFolder = state.gui.addFolder('Editor (Blender)');
+    const modeObj = {
+        translate: () => setTransformMode('translate'),
+        rotate: () => setTransformMode('rotate'),
+        scale: () => setTransformMode('scale')
+    };
+    editorFolder.add(modeObj, 'translate').name('Geser (G)');
+    editorFolder.add(modeObj, 'rotate').name('Putar (R)');
+    editorFolder.add(modeObj, 'scale').name('Skala (S)');
+    const viewObj = {
+        front: () => setView('front'),
+        side: () => setView('side'),
+        top: () => setView('top'),
+        home: () => setView('home')
+    };
+    editorFolder.add(viewObj, 'front').name('Pandangan Depan (1)');
+    editorFolder.add(viewObj, 'side').name('Pandangan Samping (3)');
+    editorFolder.add(viewObj, 'top').name('Pandangan Atas (7)');
+    editorFolder.add(viewObj, 'home').name('Frame Semua (Home)');
+    editorFolder.add({ toggleShading }, 'toggleShading').name('Ganti Shading');
+    editorFolder.add({ duplicateSelected }, 'duplicateSelected').name('Duplikat (Shift+D)');
+    editorFolder.add({ deleteSelected }, 'deleteSelected').name('Hapus (Del)');
+    editorFolder.add({ undo }, 'undo').name('Undo (Ctrl+Z)');
+    editorFolder.add({ redo }, 'redo').name('Redo (Ctrl+Y)');
 
     // Sembunyikan GUI awalnya
     document.getElementById('gui').style.display = 'none';

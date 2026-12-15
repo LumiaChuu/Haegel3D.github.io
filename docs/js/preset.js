@@ -5,6 +5,7 @@ import { hexColorToInt, setPartsColor, setPartsVisible, forEachPartMaterial, get
 import { changeTexture } from './textures.js';
 import { applyEnvironment } from './environment.js';
 import { applyPostProcessing } from './postprocessing.js';
+import { applyShading } from './editor.js';
 
 export function savePreset() {
     try {
@@ -82,6 +83,9 @@ export function applyPreset() {
 
     // Texture
     changeTexture(params.texture);
+
+    // Mode shading (Material/Wireframe/Solid) — sinkron dengan panel editor
+    applyShading(params.shading || 'material');
 
     // Shape badan: hanya geometry badan yang diganti bila berbeda
     if (!isSameShape(params.shape)) {
