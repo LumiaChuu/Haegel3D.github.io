@@ -10,6 +10,7 @@ import { forEachPartMaterial, resetObjectTransform } from './character.js';
 import { pushHistory, undo, redo } from './history.js';
 import { applyPreset } from './preset.js';
 import { saveProjectFile, openProjectFile } from './project.js';
+import { loadModelFile } from './importer.js';
 
 const PART_LABELS = {
     body: 'Badan', head: 'Kepala', armLeft: 'Tangan Kiri',
@@ -447,6 +448,11 @@ function buildEditorUI() {
         '<div class="editor-section">' +
             '<div class="editor-title">Outliner</div>' +
             '<div id="outliner"></div>' +
+            '<div class="editor-row editor-import-actions">' +
+                '<button type="button" class="editor-btn" id="editor-import-model">Import GLB / GLTF</button>' +
+            '</div>' +
+            '<div class="editor-import-hint">Model impor akan ditambahkan sebagai objek baru.</div>' +
+            '<input type="file" id="editor-model-file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>' +
         '</div>' +
         '<div class="editor-section">' +
             '<div class="editor-title">Transform <span id="editor-mode-label">Mode: Geser (G)</span></div>' +
@@ -531,6 +537,32 @@ function buildEditorUI() {
 
     panel.querySelectorAll('.editor-mode-btn').forEach((btn) => {
         btn.addEventListener('click', () => setTransformMode(btn.dataset.mode));
+    });
+    panel.querySelector('#editor-import-model').addEventListener('click', () => {
+        panel.querySelector('#editor-model-file').click();
+    });
+    panel.querySelector('#editor-model-file').addEventListener('change', async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const button = panel.querySelector('#editor-import-model');
+        button.disabled = true;
+        button.textContent = 'Mengimpor...';
+        try {
+            const imported = await loadModelFile(file);
+            pushHistory();
+            imported.userData.isDuplicate = true;
+            imported.userData.isImportedModel = true;
+            state.character.add(imported);
+            selectObject(imported);
+            refreshOutliner();
+        } catch (error) {
+            console.error('Import model gagal:', error);
+            alert('Gagal mengimpor model: ' + error.message);
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Import GLB / GLTF';
+            event.target.value = '';
+        }
     });
     panel.querySelector('#editor-duplicate').addEventListener('click', duplicateSelected);
     panel.querySelector('#editor-delete').addEventListener('click', deleteSelected);

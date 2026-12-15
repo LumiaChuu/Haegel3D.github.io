@@ -936,3 +936,24 @@ footer a:hover {
         font-size: 0.64rem;
     }
 }
+
+
+/* GLB/GLTF import controls */
+.editor-import-actions { margin-top: 8px; }
+.editor-import-actions .editor-btn {
+    width: 100%;
+    min-height: 40px;
+    border-color: rgba(46, 204, 113, 0.55);
+}
+.editor-import-hint {
+    margin: 4px 2px 7px;
+    color: rgba(255,255,255,0.62);
+    font-size: 0.66rem;
+    line-height: 1.4;
+}
+@media (max-width: 768px) {
+    #container > #editor-panel .editor-import-actions .editor-btn {
+        min-height: 42px;
+        font-size: 0.7rem;
+    }
+}
