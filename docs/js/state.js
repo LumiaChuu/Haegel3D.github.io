@@ -70,11 +70,15 @@ export function getDefaultParams() {
 // Perbarui tampilan semua controller GUI agar cocok dengan nilai params
 // saat ini (dipakai setelah load preset / reset / perubahan warna massal).
 export function updateGUIControls() {
-    if (!state.gui || !state.gui.controllers) return;
-    state.gui.controllers.forEach((controller) => controller.updateDisplay());
-    if (state.gui.folders) {
-        state.gui.folders.forEach((folder) => {
-            folder.controllers.forEach((controller) => controller.updateDisplay());
-        });
-    }
+    if (!state.gui) return;
+    // controllersRecursive() menjangkau controller di semua folder sekaligus
+    // (lil-gui 0.19.2); fallback ke daftar root bila tidak tersedia.
+    const controllers = (typeof state.gui.controllersRecursive === 'function')
+        ? state.gui.controllersRecursive()
+        : (state.gui.controllers || []);
+    controllers.forEach((controller) => {
+        if (controller && typeof controller.updateDisplay === 'function') {
+            controller.updateDisplay();
+        }
+    });
 }

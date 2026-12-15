@@ -1,6 +1,7 @@
 // Panel kontrol lil-gui: semua folder pengaturan + tombol toggle.
 
 import GUI from 'lil-gui';
+import * as THREE from 'three';
 import { state, getDefaultParams, updateGUIControls } from './state.js';
 import { hexColorToInt, setPartsColor, setPartsVisible, forEachPartMaterial, getAllPartMeshes, changeShape, updateShadows } from './character.js';
 import { changeTexture } from './textures.js';
@@ -69,7 +70,9 @@ export function setupGUI() {
         state.directionalLight.intensity = value;
     });
     lightingFolder.addColor(params, 'backgroundColor').name('Background Color').onChange((value) => {
-        state.scene.background.setHex(parseInt(value.replace('#', '0x')));
+        if (state.scene && state.scene.background) {
+            state.scene.background.setHex(hexColorToInt(value));
+        }
     });
     lightingFolder.add(params, 'environment', ['Studio', 'Sunset', 'Forest', 'None']).name('Environment (HDRI)').onChange(applyEnvironment);
     lightingFolder.add(params, 'envIntensity', 0, 2).name('Env Intensity').onChange((value) => {
@@ -97,7 +100,10 @@ export function setupGUI() {
     postFolder.add(params, 'bloomStrength', 0, 3).name('Bloom Strength').onChange(applyPostProcessing);
     postFolder.add(params, 'bloomRadius', 0, 1).name('Bloom Radius').onChange(applyPostProcessing);
     postFolder.add(params, 'bloomThreshold', 0, 1).name('Bloom Threshold').onChange(applyPostProcessing);
-    postFolder.add(params, 'toneMapping', ['None', 'ACES', 'Reinhard', 'Cineon', 'Neutral']).name('Tone Mapping').onChange(applyPostProcessing);
+    // NeutralToneMapping tidak ada di three r160 — hanya tampilkan bila tersedia
+    const toneMappingOptions = ['None', 'ACES', 'Reinhard', 'Cineon'];
+    if (THREE.NeutralToneMapping !== undefined) toneMappingOptions.push('Neutral');
+    postFolder.add(params, 'toneMapping', toneMappingOptions).name('Tone Mapping').onChange(applyPostProcessing);
     postFolder.add(params, 'toneMappingExposure', 0, 2).name('Exposure').onChange(applyPostProcessing);
 
     // Tambahkan folder Export

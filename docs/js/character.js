@@ -97,7 +97,13 @@ export function updateShadows() {
     const parts = getAllPartMeshes();
     const anyCast = parts.some((p) => p.castShadow);
     const anyReceive = parts.some((p) => p.receiveShadow);
-    if (state.renderer) state.renderer.shadowMap.enabled = anyCast || anyReceive;
+    const enabled = anyCast || anyReceive;
+    if (state.renderer && state.renderer.shadowMap.enabled !== enabled) {
+        state.renderer.shadowMap.enabled = enabled;
+        // Material perlu di-compile ulang saat shadow map diaktifkan/dinonaktifkan,
+        // kalau tidak bayangan tidak muncul/hilang sampai material berubah.
+        forEachPartMaterial((m) => m.needsUpdate = true);
+    }
     if (state.directionalLight) state.directionalLight.castShadow = anyCast;
 }
 

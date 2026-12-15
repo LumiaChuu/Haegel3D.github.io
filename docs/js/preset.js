@@ -25,8 +25,9 @@ export function loadPreset() {
             return false;
         }
         const preset = JSON.parse(saved);
-        // Merge dengan params saat ini
-        Object.assign(state.params, preset);
+        // Merge di atas default agar preset lama (tanpa field baru) tidak
+        // meninggalkan nilai undefined yang membuat material/lighting crash.
+        Object.assign(state.params, getDefaultParams(), preset);
         applyPreset();
         updateGUIControls();
         alert('Preset berhasil dimuat!');
@@ -52,6 +53,7 @@ export function resetToDefaults() {
 export function applyPreset() {
     const params = state.params;
     const character = state.character;
+    if (!params || !character) return;
 
     // Transformasi
     character.scale.set(params.scaleX, params.scaleY, params.scaleZ);
@@ -94,10 +96,12 @@ export function applyPreset() {
     updateShadows();
 
     // Lighting, environment & background
-    state.ambientLight.intensity = params.lightIntensity;
-    state.directionalLight.intensity = params.lightIntensity;
+    if (state.ambientLight) state.ambientLight.intensity = params.lightIntensity;
+    if (state.directionalLight) state.directionalLight.intensity = params.lightIntensity;
     if (typeof params.envIntensity !== 'number') params.envIntensity = 1;
     applyEnvironment();
     applyPostProcessing();
-    state.scene.background.setHex(parseInt(params.backgroundColor.replace('#', '0x')));
+    if (state.scene && state.scene.background) {
+        state.scene.background.setHex(hexColorToInt(params.backgroundColor || '#000000'));
+    }
 }

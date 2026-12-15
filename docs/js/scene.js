@@ -5,16 +5,20 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { state } from './state.js';
 import { createCharacter } from './character.js';
 import { setupGUI, updateGUIPosition } from './gui.js';
-import { applyEnvironment } from './environment.js';
-import { setupPostProcessing, applyPostProcessing } from './postprocessing.js';
+import { setupPostProcessing } from './postprocessing.js';
+import { applyPreset } from './preset.js';
 
 export function init() {
     state.scene = new THREE.Scene();
-    state.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+    // Ukuran canvas mengikuti elemen #scene (bukan seluruh jendela),
+    // karena header & footer ikut memakai ruang vertikal halaman.
+    const { width, height } = getViewportSize();
+    state.camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
     state.renderer = new THREE.WebGLRenderer({ antialias: true });
     // Batasi pixelRatio (post-processing mahal di layar HiDPI/mobile)
     state.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    state.renderer.setSize(window.innerWidth, window.innerHeight);
+    state.renderer.setSize(width, height);
     state.renderer.shadowMap.enabled = true;
     document.getElementById('scene').appendChild(state.renderer.domElement);
 
@@ -51,10 +55,15 @@ export function init() {
     state.controls = new OrbitControls(state.camera, state.renderer.domElement);
     state.controls.enableDamping = true;
     state.controls.dampingFactor = 0.25;
+    state.controls.minDistance = 2;
+    state.controls.maxDistance = 15;
 
     setupGUI();
     setupPostProcessing();
-    applyEnvironment();
+    // Terapkan seluruh params default ke scene (material, shadow, lighting,
+    // environment, post-processing) agar kondisi awal sesuai panel GUI —
+    // sebelumnya slider GUI tampil default tapi scene memakai nilai lain.
+    applyPreset();
     updateGUIPosition();
     animate();
 }
@@ -96,20 +105,26 @@ export function animate() {
 export function onWindowResize() {
     if (!state.camera || !state.renderer) return;
 
-    state.camera.aspect = window.innerWidth / window.innerHeight;
+    const { width, height } = getViewportSize();
+    state.camera.aspect = width / height;
     state.camera.updateProjectionMatrix();
-    state.renderer.setSize(window.innerWidth, window.innerHeight);
+    state.renderer.setSize(width, height);
     if (state.composer) {
-        state.composer.setSize(window.innerWidth, window.innerHeight);
+        state.composer.setSize(width, height);
     }
 
-    // Sesuaikan posisi kamera untuk perangkat mobile
-    if (window.innerWidth <= 768) {
-        state.camera.position.z = 7;
-    } else {
-        state.camera.position.z = 5;
-    }
-
-    // Perbarui ukuran dan posisi GUI
+    // Perbarui ukuran dan posisi GUI.
+    // Posisi kamera sengaja tidak direset di sini: OrbitControls yang
+    // mengelolanya, dan me-reset position.z tiap resize membuat kamera
+    // loncat saat pengguna sedang zoom/pan.
     updateGUIPosition();
+}
+
+// Ukuran area tampil scene (#scene). Fallback ke ukuran jendela bila
+// container belum ter-layout (mis. resize sebelum tombol "Mulai" diklik).
+function getViewportSize() {
+    const container = document.getElementById('scene');
+    const width = (container && container.clientWidth) || window.innerWidth;
+    const height = (container && container.clientHeight) || window.innerHeight;
+    return { width, height };
 }

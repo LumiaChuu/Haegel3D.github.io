@@ -7,8 +7,11 @@ body {
     color: #ffffff;
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
-    overflow-y: auto;
+    /* Tinggi tetap selebar viewport agar canvas tidak overflow dan halaman
+       tidak bisa di-scroll (dvh mengikuti area tampil mobile modern). */
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
 }
 
 @keyframes gradientBG {
@@ -50,15 +53,28 @@ p {
 
 #container {
     flex: 1;
+    /* Izinkan container menyusut di dalam flex body (default min-height:auto
+       membuat canvas overflow ke bawah halaman). */
+    min-height: 0;
     position: relative;
     overflow: hidden;
-    display: flex;
+    /* Tersembunyi sampai tombol "Mulai Berkreasi" diklik (lihat main.js) */
+    display: none;
     flex-direction: column;
+}
+
+#container.visible {
+    display: flex;
 }
 
 #scene {
     width: 100%;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
+}
+
+#scene canvas {
+    display: block;
 }
 
 #gui-container {
@@ -66,6 +82,7 @@ p {
     top: 20px;
     right: 20px;
     max-height: calc(100vh - 100px);
+    max-height: calc(100dvh - 100px);
     overflow-y: auto;
     background-color: rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(10px);
@@ -156,10 +173,12 @@ p {
     #gui-container {
       /* Ganti posisi dari top ke bottom untuk mobile */
       top: auto;
-      right: auto;
-      left: 0;
+      left: 10px;
+      right: 10px;
+      width: calc(100% - 20px);
       bottom: 20px; /* Posisi di bagian bawah layar */
       max-height: calc(100vh - 60px);
+      max-height: calc(100dvh - 60px);
     }
 
     #toggle-gui {

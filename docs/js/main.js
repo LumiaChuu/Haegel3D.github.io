@@ -1,16 +1,27 @@
 // Bootstrap: pasang event listener global & tombol "Mulai Berkreasi".
 // Entry point ES module yang dimuat dari index.html.
+//
+// Scene Three.js baru di-init setelah tombol diklik, karena container
+// disembunyikan (display: none) sebelum itu — mengukur container yang
+// tersembunyi menghasilkan canvas 0x0, dan ukuran jendela penuh tidak
+// sesuai area tampilnya (header/footer ikut memakai ruang).
 
 import { init, onWindowResize } from './scene.js';
 
-window.addEventListener('load', init);
+let started = false;
+
+function startCreating() {
+    if (started) return;
+    started = true;
+
+    // Tampilkan container (display:flex dari class .visible di styles.css),
+    // lalu init scene — pengukuran ukuran container kini valid.
+    document.getElementById('container').classList.add('visible');
+    document.getElementById('start-creating').style.display = 'none';
+
+    init();
+}
+
+document.getElementById('start-creating').addEventListener('click', startCreating);
 window.addEventListener('resize', onWindowResize);
 window.addEventListener('orientationchange', onWindowResize);
-
-document.getElementById('start-creating').addEventListener('click', () => {
-    document.getElementById('container').style.display = 'block';
-    document.getElementById('start-creating').style.display = 'none';
-});
-
-// Sembunyikan container saat halaman dimuat
-document.getElementById('container').style.display = 'none';

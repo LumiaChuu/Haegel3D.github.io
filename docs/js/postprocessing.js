@@ -5,13 +5,17 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { state } from './state.js';
 
+// NeutralToneMapping baru tersedia di three r162+; di r160 nilainya undefined.
+// Jangan daftarkan bila tidak ada — renderer.toneMapping = undefined membuat render crash.
 const TONE_MAPPINGS = {
     None: THREE.NoToneMapping,
     ACES: THREE.ACESFilmicToneMapping,
     Reinhard: THREE.ReinhardToneMapping,
-    Cineon: THREE.CineonToneMapping,
-    Neutral: THREE.NeutralToneMapping
+    Cineon: THREE.CineonToneMapping
 };
+if (THREE.NeutralToneMapping !== undefined) {
+    TONE_MAPPINGS.Neutral = THREE.NeutralToneMapping;
+}
 
 export function setupPostProcessing() {
     const renderer = state.renderer;
@@ -38,7 +42,10 @@ export function applyPostProcessing() {
     const p = state.params;
     const renderer = state.renderer;
     if (!p || !renderer) return;
-    renderer.toneMapping = TONE_MAPPINGS[p.toneMapping] ?? THREE.ACESFilmicToneMapping;
+    // Nilai tone mapping tak dikenal (mis. preset lama berisi 'Neutral'
+    // di three r160) jatuh ke ACES, bukan undefined yang membuat render crash.
+    if (!(p.toneMapping in TONE_MAPPINGS)) p.toneMapping = 'ACES';
+    renderer.toneMapping = TONE_MAPPINGS[p.toneMapping];
     renderer.toneMappingExposure = p.toneMappingExposure ?? 1;
     if (state.bloomPass) {
         state.bloomPass.enabled = p.bloom !== false;
