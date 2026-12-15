@@ -62,12 +62,13 @@ export function changeTexture(textureName) {
     // cukup di-dispose sekali dari material pertama.
     const texture = (textureName === 'None') ? null : createProceduralTexture(textureName);
     let oldTexture = null;
+    // Mesh bertanda noTexture (wajah, mata, permata LUMI) dilewati
     forEachPartMaterial((material) => {
         if (!oldTexture && material.map && material.map !== texture) {
             oldTexture = material.map;
         }
         material.map = texture;
         material.needsUpdate = true;
-    });
+    }, { textureSafeOnly: true });
     if (oldTexture) oldTexture.dispose();
 }

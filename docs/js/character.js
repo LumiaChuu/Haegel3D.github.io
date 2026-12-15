@@ -4,6 +4,9 @@
 
 import * as THREE from 'three';
 import { state, updateGUIControls } from './state.js';
+import { createLumiCharacter, LUMI_PALETTE } from './lumi.js';
+
+export { LUMI_PALETTE };
 
 // Konversi '#2ecc71' -> 0x2ecc71 untuk Three.js
 export function hexColorToInt(hex) {
@@ -18,8 +21,10 @@ function createPartMesh(geometry, colorHex) {
     return mesh;
 }
 
-export function createCharacter() {
+export function createCharacter(modelType) {
+    if (modelType === 'LUMI') return createLumiCharacter();
     const group = new THREE.Group();
+    group.name = 'Blocky';
     const defaultColor = '#2ecc71';
 
     // Badan (bagian utama — shape-nya bisa diganti lewat GUI)
@@ -53,20 +58,55 @@ export function getBodyPart() {
 export function getAllPartMeshes() {
     if (!state.character || !state.character.userData.parts) return [];
     const p = state.character.userData.parts;
-    return [p.body, p.head, p.armLeft, p.armRight, p.legLeft, p.legRight].filter(Boolean);
+    return [p.body, p.head, p.armLeft, p.armRight, p.legLeft, p.legRight, p.skirt].filter(Boolean);
 }
 
-// Jalankan callback untuk material semua bagian tubuh
-export function forEachPartMaterial(callback) {
-    getAllPartMeshes().forEach((mesh) => callback(mesh.material, mesh));
+// Semua mesh di dalam grup karakter (termasuk detail LUMI & duplikat editor)
+export function getAllMeshes() {
+    if (!state.character) return [];
+    const meshes = [];
+    state.character.traverse((obj) => {
+        if (obj.isMesh) meshes.push(obj);
+    });
+    return meshes;
 }
 
-// Atur warna satu/lebih bagian tubuh, mis. setPartsColor(['head'], '#ff0000')
+// Mesh bagian tubuh bawaan saja (tanpa duplikat) — untuk warna & tekstur.
+export function getPartMeshes() {
+    const meshes = [];
+    getAllPartMeshes().forEach((part) => {
+        part.traverse((obj) => {
+            if (obj.isMesh) meshes.push(obj);
+        });
+    });
+    return meshes;
+}
+
+// Jalankan callback untuk material semua bagian tubuh.
+// opts.tintableOnly: lewati mesh bertanda noTint (detail tetap LUMI).
+// opts.textureSafeOnly: lewati mesh bertanda noTexture (wajah/permata).
+export function forEachPartMaterial(callback, opts = {}) {
+    getPartMeshes().forEach((mesh) => {
+        if (opts.tintableOnly && mesh.userData.noTint) return;
+        if (opts.textureSafeOnly && mesh.userData.noTexture) return;
+        callback(mesh.material, mesh);
+    });
+}
+
+// Atur warna satu/lebih bagian tubuh, mis. setPartsColor(['head'], '#ff0000').
+// Untuk grup (LUMI), warna diterapkan ke semua mesh tintable di dalamnya;
+// mesh bertanda noTint (rambut, wajah, aksesori) tidak ikut berubah.
 export function setPartsColor(partNames, hex) {
     if (!state.character || !state.character.userData.parts) return;
+    const colorInt = hexColorToInt(hex);
     partNames.forEach((name) => {
         const part = state.character.userData.parts[name];
-        if (part) part.material.color.setHex(hexColorToInt(hex));
+        if (!part) return;
+        part.traverse((obj) => {
+            if (obj.isMesh && obj.material && obj.material.color && !obj.userData.noTint) {
+                obj.material.color.setHex(colorInt);
+            }
+        });
     });
 }
 
@@ -77,6 +117,48 @@ export function setPartsVisible(partNames, visible) {
         const part = state.character.userData.parts[name];
         if (part) part.visible = visible;
     });
+}
+
+// Buang geometry & material milik grup lama (hati-hati: duplikat editor
+// berbagi geometry dengan aslinya, jadi hanya dipakai saat ganti model).
+function disposeGroup(group) {
+    const geometries = new Set();
+    const materials = new Set();
+    group.traverse((obj) => {
+        if (obj.isMesh) {
+            if (obj.geometry) geometries.add(obj.geometry);
+            if (obj.material) materials.add(obj.material);
+        }
+    });
+    geometries.forEach((g) => g.dispose());
+    materials.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
+}
+
+// Ganti model contoh (Blocky <-> LUMI). Grup lama dibuang dari scene,
+// seleksi editor dikosongkan lewat callback state bila tersedia.
+export function switchModel(modelType) {
+    const old = state.character;
+    if (old && old.userData.modelType === modelType) return old;
+    const fresh = createCharacter(modelType);
+    fresh.userData._freshModel = true;
+    if (old) {
+        if (state.scene) state.scene.remove(old);
+        disposeGroup(old);
+    }
+    state.character = fresh;
+    if (state.scene) state.scene.add(fresh);
+    if (typeof state.onCharacterReplaced === 'function') state.onCharacterReplaced();
+    return fresh;
+}
+
+// Kembalikan transform sebuah objek ke posisi awal pembuatannya
+// (dipakai tombol Reset Transform untuk grup LUMI).
+export function resetObjectTransform(obj) {
+    if (!obj || !obj.userData.initialPosition) return false;
+    obj.position.copy(obj.userData.initialPosition);
+    obj.rotation.copy(obj.userData.initialRotation);
+    obj.scale.copy(obj.userData.initialScale);
+    return true;
 }
 
 // Helper: cek apakah geometry badan saat ini sesuai dengan shape yang diminta

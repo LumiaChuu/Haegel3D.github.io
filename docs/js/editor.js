@@ -6,15 +6,16 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { state, updateGUIControls } from './state.js';
-import { forEachPartMaterial } from './character.js';
+import { forEachPartMaterial, resetObjectTransform } from './character.js';
 import { pushHistory, undo, redo } from './history.js';
 import { applyPreset } from './preset.js';
 
 const PART_LABELS = {
     body: 'Badan', head: 'Kepala', armLeft: 'Tangan Kiri',
-    armRight: 'Tangan Kanan', legLeft: 'Kaki Kiri', legRight: 'Kaki Kanan'
+    armRight: 'Tangan Kanan', legLeft: 'Kaki Kiri', legRight: 'Kaki Kanan',
+    skirt: 'Rok'
 };
-const PART_KEYS = ['body', 'head', 'armLeft', 'armRight', 'legLeft', 'legRight'];
+const PART_KEYS = ['body', 'head', 'armLeft', 'armRight', 'legLeft', 'legRight', 'skirt'];
 const DEG = 180 / Math.PI;
 const RAD = Math.PI / 180;
 
@@ -84,11 +85,40 @@ export function setupEditor() {
 // ---------------------------------------------------------------- seleksi
 
 function partNameOf(mesh) {
+    if (!mesh || !state.character) return null;
     const parts = state.character.userData.parts || {};
     for (const key of PART_KEYS) {
         if (parts[key] === mesh) return key;
     }
+    // Mesh di dalam grup bagian (model LUMI): naik ke induk bagian tubuhnya
+    let node = mesh.parent;
+    while (node && node !== state.character) {
+        for (const key of PART_KEYS) {
+            if (parts[key] === node) return key;
+        }
+        node = node.parent;
+    }
     return null;
+}
+
+// Objek yang benar-benar dikontrol gizmo: grup bagian untuk LUMI,
+// mesh itu sendiri untuk Blocky/duplikat.
+function selectableOf(mesh) {
+    if (!mesh) return null;
+    const part = partNameOf(mesh);
+    if (part && state.character.userData.parts[part] !== mesh) {
+        return state.character.userData.parts[part];
+    }
+    return mesh;
+}
+
+function isEffectivelyVisible(obj) {
+    let node = obj;
+    while (node) {
+        if (!node.visible) return false;
+        node = node.parent;
+    }
+    return true;
 }
 
 export function labelOf(mesh) {
@@ -96,6 +126,12 @@ export function labelOf(mesh) {
     const part = partNameOf(mesh);
     if (part) return PART_LABELS[part];
     return mesh.name || 'Objek';
+}
+
+// Nama tampilan grup bagian untuk outliner (LUMI memakai nama grupnya)
+function partDisplayName(key, obj) {
+    if (obj && obj.name) return obj.name;
+    return PART_LABELS[key] || key;
 }
 
 function pick(event) {
@@ -106,11 +142,12 @@ function pick(event) {
         -((event.clientY - rect.top) / rect.height) * 2 + 1
     );
     raycaster.setFromCamera(ndc, state.camera);
-    // Raycaster tetap mengenai objek tak terlihat — saring yang visible saja
-    const hits = raycaster.intersectObjects(state.character.children, false)
-        .filter((h) => h.object.visible);
+    // Raycaster rekursif agar mesh di dalam grup LUMI bisa diklik;
+    // saring yang benar-benar terlihat (termasuk induknya).
+    const hits = raycaster.intersectObjects(state.character.children, true)
+        .filter((h) => isEffectivelyVisible(h.object));
     if (hits.length > 0) {
-        selectObject(hits[0].object);
+        selectObject(selectableOf(hits[0].object));
     } else {
         selectObject(null);
     }
@@ -162,7 +199,7 @@ export function duplicateSelected() {
     if (!src) return;
     pushHistory();
     const part = partNameOf(src);
-    const clone = src.clone();
+    const clone = src.clone(true);
     clone.name = (part ? PART_LABELS[part] : (src.name || 'Objek')) + ' Duplikat';
     clone.userData.isDuplicate = true;
     if (part) clone.userData.sourcePart = part;
@@ -171,8 +208,12 @@ export function duplicateSelected() {
     clone.position.y += 0.3;
     clone.rotation.copy(src.rotation);
     clone.scale.copy(src.scale);
-    // Material baru agar warna duplikat bisa diatur sendiri
-    clone.material = src.material.clone();
+    // Material baru agar warna duplikat bisa diatur sendiri.
+    // Geometry sengaja dibagi dengan aslinya (dispose ditangani history
+    // dengan hati-hati); untuk grup, kloning tiap material mesh.
+    clone.traverse((obj) => {
+        if (obj.isMesh && obj.material) obj.material = obj.material.clone();
+    });
     state.character.add(clone);
     selectObject(clone);
 }
@@ -197,8 +238,11 @@ export function deleteSelected() {
     }
     if (target.userData && target.userData.isDuplicate) {
         pushHistory();
-        if (target.geometry) target.geometry.dispose();
-        if (target.material) target.material.dispose();
+        // Hanya material hasil kloning yang dibuang; geometry dibagi
+        // dengan objek asli sehingga tidak ikut di-dispose.
+        target.traverse((obj) => {
+            if (obj.isMesh && obj.material) obj.material.dispose();
+        });
         state.character.remove(target);
         selectObject(null);
     }
@@ -208,9 +252,13 @@ export function resetSelectedTransform() {
     const target = state.selected;
     if (!target) return;
     pushHistory();
-    target.position.set(0, 0, 0);
-    target.rotation.set(0, 0, 0);
-    target.scale.set(1, 1, 1);
+    // Grup LUMI punya posisi awal sendiri (origin bahu/leher/dll);
+    // hanya objek tanpa posisi awal yang direset ke nol.
+    if (!resetObjectTransform(target)) {
+        target.position.set(0, 0, 0);
+        target.rotation.set(0, 0, 0);
+        target.scale.set(1, 1, 1);
+    }
     if (partNameOf(target) === 'body' && state.params) {
         state.params.positionX = 0; state.params.positionY = 0; state.params.positionZ = 0;
         state.params.rotateX = 0; state.params.rotateY = 0; state.params.rotateZ = 0;
@@ -296,7 +344,7 @@ function syncParamsFromCharacter() {
 
 // Dipakai history.restore(): terapkan params ke scene + GUI + panel Item.
 export function applyParamsToScene() {
-    applyPreset();
+    applyPreset({ fromHistory: true });
     updateGUIControls();
     refreshItemPanel();
     refreshOutliner();
@@ -308,25 +356,82 @@ export function rebuildExtras(extras) {
     [...state.character.children]
         .filter((c) => c.userData && c.userData.isDuplicate)
         .forEach((c) => {
-            if (c.geometry) c.geometry.dispose();
-            if (c.material) c.material.dispose();
+            // Material duplikat adalah hasil kloning — aman dibuang.
+            // Geometry tetap dipakai objek asli, jangan di-dispose.
+            c.traverse((obj) => {
+                if (obj.isMesh && obj.material) obj.material.dispose();
+            });
             state.character.remove(c);
         });
     selectObject(null);
     extras.forEach((data) => {
-        const geo = new THREE[data.geometryType](data.geometryParams);
-        const mat = new THREE.MeshStandardMaterial({ color: data.color });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.name = data.name;
-        mesh.userData.isDuplicate = true;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.position.fromArray(data.position);
-        mesh.rotation.fromArray(data.rotation);
-        mesh.scale.fromArray(data.scale);
-        mesh.visible = data.visible !== false;
-        state.character.add(mesh);
+        const node = buildFromSnapshot(data);
+        if (node) state.character.add(node);
     });
+}
+
+// Rekonstruksi satu node duplikat (mesh tunggal atau grup LUMI) dari
+// data snapshot history.js. Geometry dibuat baru khusus hasil restore.
+function buildFromSnapshot(data) {
+    if (!data) return null;
+    if (data.isGroup) {
+        const group = new THREE.Group();
+        group.name = data.name;
+        (data.children || []).forEach((childData) => {
+            const child = buildFromSnapshot(childData);
+            if (child) group.add(child);
+        });
+        group.position.fromArray(data.position);
+        group.rotation.fromArray(data.rotation);
+        group.scale.fromArray(data.scale);
+        group.visible = data.visible !== false;
+        group.userData.isDuplicate = true;
+        return group;
+    }
+    let geo;
+    try {
+        if (data.geometryType === 'ExtrudeGeometry' && data.geometryParams && data.geometryParams.shapePoints) {
+            const shape = new THREE.Shape();
+            data.geometryParams.shapePoints.forEach((p, i) => {
+                if (i === 0) shape.moveTo(p.x, p.y); else shape.lineTo(p.x, p.y);
+            });
+            shape.closePath();
+            geo = new THREE.ExtrudeGeometry(shape, data.geometryParams.options || { depth: 0.03 });
+        } else if (data.geometryType === 'TubeGeometry' && data.geometryParams && data.geometryParams.curvePoints) {
+            const curve = new THREE.CatmullRomCurve3(
+                data.geometryParams.curvePoints.map((p) => new THREE.Vector3(p[0], p[1], p[2]))
+            );
+            geo = new THREE.TubeGeometry(curve, 24, data.geometryParams.radius || 0.05, 10, false);
+        } else {
+            geo = new THREE[data.geometryType](data.geometryParams);
+        }
+    } catch (err) {
+        return null;
+    }
+    const mat = new THREE.MeshStandardMaterial({ color: data.color });
+    if (data.materialProps) {
+        if (data.materialProps.roughness !== undefined) mat.roughness = data.materialProps.roughness;
+        if (data.materialProps.metalness !== undefined) mat.metalness = data.materialProps.metalness;
+        if (data.materialProps.transparent) mat.transparent = true;
+        if (data.materialProps.opacity !== undefined) mat.opacity = data.materialProps.opacity;
+        if (data.materialProps.flatShading) mat.flatShading = true;
+        if (data.materialProps.emissive) mat.emissive.set(data.materialProps.emissive);
+        if (data.materialProps.emissiveIntensity !== undefined) mat.emissiveIntensity = data.materialProps.emissiveIntensity;
+        if (data.materialProps.wireframe) mat.wireframe = true;
+    }
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = data.name;
+    mesh.userData.isDuplicate = true;
+    if (data.noTint) mesh.userData.noTint = true;
+    if (data.noTexture) mesh.userData.noTexture = true;
+    if (data.noShadow) mesh.userData.noShadow = true;
+    mesh.castShadow = !data.noShadow;
+    mesh.receiveShadow = !data.noShadow;
+    mesh.position.fromArray(data.position);
+    mesh.rotation.fromArray(data.rotation);
+    mesh.scale.fromArray(data.scale);
+    mesh.visible = data.visible !== false;
+    return mesh;
 }
 
 // ---------------------------------------------------------------- UI panel
@@ -405,6 +510,11 @@ function buildEditorUI() {
         refreshOutliner();
         refreshItemPanel();
     };
+    // Dipanggil character.switchModel(): seleksi lama menunjuk objek
+    // yang sudah dibuang dari scene, jadi kosongkan dulu.
+    state.onCharacterReplaced = () => {
+        selectObject(null);
+    };
     state.onHistoryChange = (canU, canR) => {
         if (undoBtnEl) undoBtnEl.disabled = !canU;
         if (redoBtnEl) redoBtnEl.disabled = !canR;
@@ -422,7 +532,7 @@ export function refreshOutliner() {
         const isSel = state.selected === mesh;
         const hidden = !mesh.visible;
         html += '<div class="outliner-item' + (isSel ? ' selected' : '') + '" data-part="' + key + '">' +
-            '<span class="outliner-name">' + PART_LABELS[key] + '</span>' +
+            '<span class="outliner-name">' + partDisplayName(key, mesh) + '</span>' +
             '<button type="button" class="outliner-eye" data-eye="' + key + '" title="Tampilkan/sembunyikan">' +
             (hidden ? '🙈' : '👁️') + '</button></div>';
     });

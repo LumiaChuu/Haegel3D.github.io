@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { state } from './state.js';
+import { state, STORAGE_KEY, getDefaultParams } from './state.js';
 import { createCharacter } from './character.js';
 import { setupGUI, updateGUIPosition } from './gui.js';
 import { setupPostProcessing } from './postprocessing.js';
@@ -26,7 +26,15 @@ export function init() {
     // sesaat — biaya GPU-nya kecil dibanding manfaat edge yang mulus.
     document.getElementById('scene').appendChild(state.renderer.domElement);
 
-    state.character = createCharacter();
+    // Model awal mengikuti preset tersimpan (bila ada), agar pilihan
+    // model terakhir pengguna tetap tampil setelah halaman dimuat ulang.
+    state.params = getDefaultParams();
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) Object.assign(state.params, JSON.parse(saved));
+    } catch (err) { /* preset rusak: pakai default */ }
+    state.character = createCharacter(state.params.model || 'Blocky');
+    state.character.userData._freshModel = true;
     state.scene.add(state.character);
 
     // Posisi kamera awal dihitung dari aspek layar agar karakter
@@ -190,7 +198,8 @@ function frameCamera(initial) {
     const aspect = width / height;
     const vFov = THREE.MathUtils.degToRad(state.camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-    const targetHeight = 2.3;
+    // Tinggi mengikuti model: Blocky ≈2.3, LUMI ≈2.55 unit
+    const targetHeight = (state.character && state.character.userData.baseHeight) || 2.3;
     const margin = 1.35;
     const distV = targetHeight / (2 * Math.tan(vFov / 2));
     const distH = targetHeight / (2 * Math.tan(hFov / 2));

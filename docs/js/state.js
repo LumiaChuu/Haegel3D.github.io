@@ -23,7 +23,8 @@ export const state = {
     gridHelper: null,          // grid ala Blender
     axesHelper: null,          // sumbu X/Y/Z
     onSelectionChange: null,   // callback UI (outliner, panel transform)
-    onHistoryChange: null      // callback UI (status undo/redo)
+    onHistoryChange: null,     // callback UI (status undo/redo)
+    onCharacterReplaced: null  // callback saat model diganti (reset seleksi)
 };
 
 export const STORAGE_KEY = 'haegel3d-preset';
@@ -43,6 +44,7 @@ export function getDefaultParams() {
         positionZ: 0,
         wireframe: false,
         shading: 'material',
+        model: 'Blocky',
         shape: 'Box',
         roughness: 0.5,
         metalness: 0.5,

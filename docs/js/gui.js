@@ -3,14 +3,14 @@
 import GUI from 'lil-gui';
 import * as THREE from 'three';
 import { state, getDefaultParams, updateGUIControls } from './state.js';
-import { hexColorToInt, setPartsColor, setPartsVisible, forEachPartMaterial, getAllPartMeshes, changeShape, updateShadows } from './character.js';
+import { hexColorToInt, setPartsColor, setPartsVisible, forEachPartMaterial, getAllPartMeshes, changeShape, updateShadows, switchModel, LUMI_PALETTE } from './character.js';
 import { changeTexture } from './textures.js';
 import { applyEnvironment } from './environment.js';
 import { applyPostProcessing } from './postprocessing.js';
 import { exportGLTF } from './exporter.js';
-import { savePreset, loadPreset, resetToDefaults } from './preset.js';
+import { savePreset, loadPreset, resetToDefaults, applyPreset } from './preset.js';
 import { setTransformMode, setView, toggleShading, duplicateSelected, deleteSelected } from './editor.js';
-import { undo, redo } from './history.js';
+import { undo, redo, pushHistory } from './history.js';
 
 export function setupGUI() {
     const guiContainer = document.getElementById('gui-container');
@@ -74,6 +74,23 @@ export function setupGUI() {
     state.params = getDefaultParams();
     const params = state.params;
 
+    // Model contoh: Blocky bawaan atau LUMI (dari character sheet)
+    const modelFolder = state.gui.addFolder('Model Contoh');
+    modelFolder.add(params, 'model', ['Blocky', 'LUMI']).name('Model').onChange((value) => {
+        pushHistory();
+        switchModel(value);
+        if (value === 'LUMI') {
+            params.color = LUMI_PALETTE.color;
+            params.headColor = LUMI_PALETTE.headColor;
+            params.armsColor = LUMI_PALETTE.armsColor;
+            params.legsColor = LUMI_PALETTE.legsColor;
+        }
+        // Terapkan ulang params (warna, shadow, shading) ke model baru
+        applyPreset();
+        updateGUIControls();
+        if (typeof state.onSelectionChange === 'function') state.onSelectionChange();
+    });
+
     const transformFolder = state.gui.addFolder('Transform');
     transformFolder.add(params, 'scaleX', 0.1, 2).name('Scale X').onChange((value) => state.character.scale.x = value);
     transformFolder.add(params, 'scaleY', 0.1, 2).name('Scale Y').onChange((value) => state.character.scale.y = value);
@@ -92,6 +109,8 @@ export function setupGUI() {
         params.headColor = value;
         params.armsColor = value;
         params.legsColor = value;
+        // setPartsColor pada LUMI hanya mewarnai mesh tintable (kulit),
+        // rambut/wajah/aksesori tetap seperti sheet.
         setPartsColor(['head', 'armLeft', 'armRight', 'legLeft', 'legRight'], value);
         updateGUIControls();
     });
