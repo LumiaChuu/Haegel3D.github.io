@@ -23,11 +23,13 @@ export function setupPostProcessing() {
     const camera = state.camera;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
 
-    // MSAA 4x di desktop; HP layar kecil cukup 2x agar frame rate stabil
-    const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 480;
+    // MSAA dan format render target mengikuti profil GPU/perangkat.
+    const profile = state.performanceProfile || { composerSamples: 2, renderTargetType: 'half-float' };
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, {
-        samples: smallScreen ? 2 : 4,
-        type: THREE.HalfFloatType
+        samples: profile.composerSamples,
+        type: profile.renderTargetType === 'byte' ? THREE.UnsignedByteType : THREE.HalfFloatType,
+        depthBuffer: true,
+        stencilBuffer: false
     });
     state.composer = new EffectComposer(renderer, rt);
     // Samakan pixelRatio composer dengan renderer sejak awal

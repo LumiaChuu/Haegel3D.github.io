@@ -1,6 +1,7 @@
 // Inisialisasi scene Three.js, loop animasi, dan penanganan resize.
 
 import * as THREE from 'three';
+import { getDeviceProfile } from './performance.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { state, STORAGE_KEY, getDefaultParams } from './state.js';
 import { createCharacter } from './character.js';
@@ -10,13 +11,18 @@ import { applyPreset } from './preset.js';
 import { setupEditor } from './editor.js';
 
 export function init() {
+    state.performanceProfile = getDeviceProfile();
     state.scene = new THREE.Scene();
 
     // Ukuran canvas mengikuti elemen #scene (bukan seluruh jendela),
     // karena header & footer ikut memakai ruang vertikal halaman.
     const { width, height } = getViewportSize();
     state.camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
-    state.renderer = new THREE.WebGLRenderer({ antialias: true });
+    state.renderer = new THREE.WebGLRenderer({
+        antialias: state.performanceProfile.antialias,
+        powerPreference: state.performanceProfile.tier === 'low' ? 'low-power' : 'high-performance',
+        stencil: false
+    });
     state.renderer.setPixelRatio(getPixelRatioLimit());
     state.renderer.setSize(width, height);
     state.renderer.shadowMap.enabled = true;
@@ -50,6 +56,10 @@ export function init() {
     state.directionalLight = new THREE.DirectionalLight(0xffffff, 1.6);
     state.directionalLight.position.set(1, 1, 1);
     state.directionalLight.castShadow = true;
+    state.directionalLight.shadow.mapSize.set(
+        state.performanceProfile.shadowMapSize,
+        state.performanceProfile.shadowMapSize
+    );
     state.scene.add(state.directionalLight);
 
     // Tambahkan plane untuk bayangan
@@ -187,10 +197,8 @@ export function onWindowResize() {
 // agar post-processing tidak membebani GPU, desktop tetap tajam.
 function getPixelRatioLimit() {
     const dpr = window.devicePixelRatio || 1;
-    const smallScreen = Math.min(window.innerWidth, window.innerHeight) <= 480;
-    const lowMemory = (navigator.deviceMemory && navigator.deviceMemory <= 2);
-    if (smallScreen || lowMemory) return Math.min(dpr, 1.5);
-    return Math.min(dpr, 2);
+    const cap = state.performanceProfile ? state.performanceProfile.pixelRatioCap : 1.5;
+    return Math.min(dpr, cap);
 }
 
 // Hitung jarak kamera agar karakter (tinggi total ≈ 2.3 unit) terisi

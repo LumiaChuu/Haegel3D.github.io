@@ -494,3 +494,20 @@ footer a:hover {
     font-size: 0.95rem;
     text-align: center;
 }
+
+
+/* Kurangi kerja compositor dan animasi dekoratif pada perangkat yang meminta
+   gerakan minimal; scene 3D tetap interaktif. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Hindari repaint seluruh halaman saat panel/scene berubah ukuran. */
+#scene, #gui-container, #editor-panel {
+    contain: layout paint;
+}
