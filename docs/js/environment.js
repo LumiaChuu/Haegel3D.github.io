@@ -15,6 +15,9 @@ export function createEnvironmentCanvas(preset) {
     canvas.width = smallScreen ? 512 : 1024;
     canvas.height = smallScreen ? 256 : 512;
     const ctx = canvas.getContext('2d');
+    // Semua gambar di bawah dirancang pada kanvas referensi 1024x512.
+    // Skala koordinat agar resolusi mobile 512x256 tetap menampilkan seluruh HDRI.
+    ctx.scale(canvas.width / 1024, canvas.height / 512);
 
     function panel(x, y, w, h, color) {
         ctx.save();

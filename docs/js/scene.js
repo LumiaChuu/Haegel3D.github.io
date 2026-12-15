@@ -106,7 +106,12 @@ export function init() {
     state.renderer.setAnimationLoop(animate);
 }
 
-export function animate() {
+let previousFrameTime = null;
+
+export function animate(time) {
+    const now = (typeof time === 'number') ? time : performance.now();
+    const delta = previousFrameTime === null ? 0 : Math.min((now - previousFrameTime) / 1000, 0.1);
+    previousFrameTime = now;
     const { character, controls, renderer, scene, camera, params } = state;
     // Guard params juga: destructure params.idleAnimation pada params null
     // akan crash di tiap frame (mis. bila init gagal di tengah jalan).
@@ -136,7 +141,8 @@ export function animate() {
         }
 
         if (params.autoRotate) {
-            character.rotation.y += params.autoRotateSpeed * 0.01;
+            // Kecepatan dalam radian/detik; hasil konsisten pada FPS berbeda.
+            character.rotation.y += params.autoRotateSpeed * 0.6 * delta;
         }
     }
 
