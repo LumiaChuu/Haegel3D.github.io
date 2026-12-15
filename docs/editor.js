@@ -228,8 +228,6 @@ function changeTexture(textureName) {
 function updateShadows() {
     renderer.shadowMap.enabled = character.castShadow || character.receiveShadow;
     directionalLight.castShadow = character.castShadow;
-    character.castShadow = character.castShadow;
-    character.receiveShadow = character.receiveShadow;
 }
 
 function changeShape(shape) {
@@ -253,6 +251,9 @@ function changeShape(shape) {
 
     // Simpan material lama sebelum mengganti mesh
     const material = character.material;
+
+    // Hapus mesh lama dari scene
+    scene.remove(character);
 
     // Dispose geometry lama
     if (character.geometry) {
