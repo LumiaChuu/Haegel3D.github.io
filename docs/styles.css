@@ -911,3 +911,28 @@ footer a:hover {
         max-height: min(32dvh, 255px) !important;
     }
 }
+
+
+/* Project controls: compact actions and readable autosave status. */
+.editor-project-actions .editor-btn { flex: 1 1 0; }
+.editor-project-status {
+    margin: 5px 2px 8px;
+    color: #9ee9bd;
+    font-size: 0.68rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+    #container > #editor-panel .editor-project-actions {
+        display: flex;
+        gap: 6px;
+    }
+    #container > #editor-panel .editor-project-actions .editor-btn {
+        min-height: 40px;
+        font-size: 0.68rem;
+        padding: 5px 4px;
+    }
+    #container > #editor-panel .editor-project-status {
+        font-size: 0.64rem;
+    }
+}

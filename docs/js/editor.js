@@ -9,6 +9,7 @@ import { state, updateGUIControls } from './state.js';
 import { forEachPartMaterial, resetObjectTransform } from './character.js';
 import { pushHistory, undo, redo } from './history.js';
 import { applyPreset } from './preset.js';
+import { saveProjectFile, openProjectFile } from './project.js';
 
 const PART_LABELS = {
     body: 'Badan', head: 'Kepala', armLeft: 'Tangan Kiri',
@@ -478,6 +479,13 @@ function buildEditorUI() {
                 '<button type="button" class="editor-btn" id="editor-undo">Undo</button>' +
                 '<button type="button" class="editor-btn" id="editor-redo">Redo</button>' +
             '</div>' +
+            '<div class="editor-title">Proyek</div>' +
+            '<div class="editor-row editor-project-actions">' +
+                '<button type="button" class="editor-btn" id="editor-save-project">Simpan Proyek</button>' +
+                '<button type="button" class="editor-btn" id="editor-open-project">Buka Proyek</button>' +
+            '</div>' +
+            '<div class="editor-project-status" id="editor-project-status" aria-live="polite">Autosave aktif</div>' +
+            '<input type="file" id="editor-project-file" accept=".json,.haegel3d,application/json" hidden>' +
             '<div class="editor-hint">Geser: G · Putar: R · Skala: S · Sumbu: X/Y/Z<br>' +
                 'Duplikat: Shift+D · Hapus: Del · Undo: Ctrl+Z · Redo: Ctrl+Y<br>' +
                 'Depan: 1 · Samping: 3 · Atas: 7 · Frame: Home</div>' +
@@ -536,6 +544,15 @@ function buildEditorUI() {
     panel.querySelector('#editor-shading').addEventListener('click', toggleShading);
     undoBtnEl.addEventListener('click', undo);
     redoBtnEl.addEventListener('click', redo);
+    panel.querySelector('#editor-save-project').addEventListener('click', saveProjectFile);
+    panel.querySelector('#editor-open-project').addEventListener('click', () => {
+        panel.querySelector('#editor-project-file').click();
+    });
+    panel.querySelector('#editor-project-file').addEventListener('change', (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (file) openProjectFile(file);
+        event.target.value = '';
+    });
 
     state.onSelectionChange = () => {
         refreshOutliner();

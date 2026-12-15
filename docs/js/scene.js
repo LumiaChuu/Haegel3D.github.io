@@ -110,6 +110,9 @@ export function init() {
     // environment, post-processing) agar kondisi awal sesuai panel GUI —
     // sebelumnya slider GUI tampil default tapi scene memakai nilai lain.
     applyPreset();
+    // Pulihkan autosave setelah seluruh editor dan scene siap.
+    // Import dinamis menjaga urutan inisialisasi modul tetap sederhana.
+    import('./project.js').then(({ startProjectAutosave }) => startProjectAutosave());
     updateGUIPosition();
     // setAnimationLoop: loop render yang direkomendasikan Three.js
     // (sinkron dengan XR & lebih efisien daripada requestAnimationFrame)
