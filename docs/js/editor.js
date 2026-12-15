@@ -451,7 +451,7 @@ function buildEditorUI() {
             '<div class="editor-row editor-import-actions">' +
                 '<button type="button" class="editor-btn" id="editor-import-model">Import GLB / GLTF</button>' +
             '</div>' +
-            '<div class="editor-import-hint">Model impor akan ditambahkan sebagai objek baru.</div>' +
+            '<div class="editor-import-hint">Model impor akan ditambahkan sebagai objek baru. GLTF harus menyertakan aset di dalam file; GLB paling disarankan.</div>' +
             '<input type="file" id="editor-model-file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>' +
         '</div>' +
         '<div class="editor-section">' +

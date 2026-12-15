@@ -25,8 +25,8 @@ function normalizeModel(root) {
     wrapper.position.set(0, 0, 0);
     root.position.sub(center);
     const scale = 2.2 / maxDimension;
-    root.scale.multiplyScalar(scale);
-    root.position.y += size.y * scale * 0.5;
+    wrapper.scale.setScalar(scale);
+    wrapper.position.y = size.y * scale * 0.5;
     wrapper.userData.isImportedModel = true;
     wrapper.updateMatrixWorld(true);
     return wrapper;
@@ -48,12 +48,10 @@ export function loadModelFile(file) {
             // dengan buffer/tekstur tertanam sebagai data URI.
         }
 
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('File tidak dapat dibaca.'));
-        reader.onload = () => {
-            const loader = new GLTFLoader();
+        const loader = new GLTFLoader();
+        const parse = (source) => {
             loader.parse(
-                reader.result,
+                source,
                 '',
                 (gltf) => {
                     try {
@@ -67,6 +65,35 @@ export function loadModelFile(file) {
                 (error) => reject(error instanceof Error ? error : new Error('Data GLTF tidak valid.'))
             );
         };
-        reader.readAsArrayBuffer(file);
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('File tidak dapat dibaca.'));
+        if (extension === 'gltf') {
+            reader.onload = () => {
+                try {
+                    const json = JSON.parse(reader.result);
+                    const externalResources = [];
+                    const scan = (value) => {
+                        if (!value || typeof value !== 'object') return;
+                        Object.entries(value).forEach(([key, child]) => {
+                            if (key === 'uri' && typeof child === 'string' &&
+                                !child.startsWith('data:') && !child.startsWith('blob:')) {
+                                externalResources.push(child);
+                            } else scan(child);
+                        });
+                    };
+                    scan(json);
+                    if (externalResources.length) {
+                        throw new Error('GLTF ini memakai file pendamping. Gabungkan aset menjadi satu file GLB atau gunakan GLTF dengan data tertanam.');
+                    }
+                    parse(JSON.stringify(json));
+                } catch (error) {
+                    reject(error);
+                }
+            };
+            reader.readAsText(file);
+        } else {
+            reader.onload = () => parse(reader.result);
+            reader.readAsArrayBuffer(file);
+        }
     });
 }
