@@ -1,5 +1,88 @@
 let scene, camera, renderer, character, gui, ambientLight, directionalLight, params, controls;
 
+const STORAGE_KEY = 'haegel3d-preset';
+
+// Fungsi untuk menyimpan preset ke localStorage
+function savePreset() {
+    try {
+        const preset = { ...params };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(preset));
+        alert('Preset berhasil disimpan!');
+    } catch (err) {
+        console.error('Gagal menyimpan preset:', err);
+        alert('Gagal menyimpan preset: ' + err.message);
+    }
+}
+
+// Fungsi untuk memuat preset dari localStorage
+function loadPreset() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) {
+            alert('Belum ada preset tersimpan. Silakan simpan preset terlebih dahulu.');
+            return false;
+        }
+        const preset = JSON.parse(saved);
+        // Merge dengan params saat ini
+        Object.assign(params, preset);
+        applyPreset();
+        updateGUIControls();
+        alert('Preset berhasil dimuat!');
+        return true;
+    } catch (err) {
+        console.error('Gagal memuat preset:', err);
+        alert('Gagal memuat preset: ' + err.message);
+        return false;
+    }
+}
+
+// Fungsi untuk menerapkan preset ke karakter
+function applyPreset() {
+    // Transformasi
+    character.scale.set(params.scaleX, params.scaleY, params.scaleZ);
+    character.rotation.set(params.rotateX, params.rotateY, params.rotateZ);
+    character.position.set(params.positionX, params.positionY, params.positionZ);
+
+    // Material
+    character.material.color.setHex(parseInt(params.color.replace('#', '0x')));
+    character.material.wireframe = params.wireframe;
+    character.material.roughness = params.roughness;
+    character.material.metalness = params.metalness;
+    character.material.emissive.setHex(parseInt(params.emissive.replace('#', '0x')));
+    character.material.emissiveIntensity = params.emissiveIntensity;
+
+    // Texture
+    changeTexture(params.texture);
+
+    // Shape: jika berbeda, buat mesh baru
+    if (character.geometry && !isSameShape(params.shape)) {
+        changeShape(params.shape);
+    }
+
+    // Shadow
+    character.castShadow = params.castShadow;
+    character.receiveShadow = params.receiveShadow;
+    updateShadows();
+
+    // Lighting & background
+    ambientLight.intensity = params.lightIntensity;
+    directionalLight.intensity = params.lightIntensity;
+    scene.background.setHex(parseInt(params.backgroundColor.replace('#', '0x')));
+}
+
+// Helper: cek apakah geometry saat ini sesuai dengan shape yang diminta
+function isSameShape(shape) {
+    const geoType = character.geometry.type;
+    const map = {
+        'Box': 'BoxGeometry',
+        'Sphere': 'SphereGeometry',
+        'Cone': 'ConeGeometry',
+        'Cylinder': 'CylinderGeometry',
+        'Torus': 'TorusGeometry'
+    };
+    return geoType === map[shape];
+}
+
 function init() {
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -161,6 +244,11 @@ const effectsFolder = gui.addFolder('Effects');
         }
     });
 
+    // Tambahkan folder Preset
+    const presetFolder = gui.addFolder('Preset');
+    presetFolder.add({ savePreset }, 'savePreset').name('Simpan Preset');
+    presetFolder.add({ loadPreset }, 'loadPreset').name('Muat Preset');
+
     // Sembunyikan GUI awalnya
     document.getElementById('gui').style.display = 'none';
 }
@@ -249,8 +337,10 @@ function changeShape(shape) {
             geometry = new THREE.BoxGeometry(1, 1, 1);
     }
 
-    // Simpan material lama sebelum mengganti mesh
+    // Simpan material dan shadow lama sebelum mengganti mesh
     const material = character.material;
+    const castShadow = character.castShadow;
+    const receiveShadow = character.receiveShadow;
 
     // Hapus mesh lama dari scene
     scene.remove(character);
@@ -262,8 +352,8 @@ function changeShape(shape) {
 
     // Buat mesh baru dengan geometry baru dan material yang sama
     character = new THREE.Mesh(geometry, material);
-    character.castShadow = true;
-    character.receiveShadow = true;
+    character.castShadow = castShadow;
+    character.receiveShadow = receiveShadow;
     scene.add(character);
 
     // Perbarui kontrol GUI
