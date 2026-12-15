@@ -57,10 +57,17 @@ export function createProceduralTexture(type) {
 }
 
 export function changeTexture(textureName) {
-    // Tekstur diterapkan ke semua bagian tubuh (badan, kepala, tangan, kaki)
+    // Tekstur diterapkan ke semua bagian tubuh (badan, kepala, tangan, kaki).
+    // Semua bagian memakai instance tekstur yang sama, jadi tekstur lama
+    // cukup di-dispose sekali dari material pertama.
     const texture = (textureName === 'None') ? null : createProceduralTexture(textureName);
+    let oldTexture = null;
     forEachPartMaterial((material) => {
+        if (!oldTexture && material.map && material.map !== texture) {
+            oldTexture = material.map;
+        }
         material.map = texture;
         material.needsUpdate = true;
     });
+    if (oldTexture) oldTexture.dispose();
 }

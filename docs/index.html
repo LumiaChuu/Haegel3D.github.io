@@ -24,6 +24,7 @@
         <p>Let's create!😊</p>
         <button id="start-creating" class="cta-button">Mulai Berkreasi</button>
     </header>
+    <div id="load-error" role="alert" style="display:none"></div>
     <div id="container">
         <div id="scene"></div>
         <div id="gui-container">
@@ -34,5 +35,24 @@
         </footer>
     </div>
     <script type="module" src="js/main.js"></script>
+    <script>
+        // Watchdog: bila modul utama gagal dimuat (CDN tidak terjangkau,
+        // koneksi putus), tampilkan pesan agar pengguna tidak menatap
+        // tombol yang tidak berfungsi tanpa penjelasan.
+        setTimeout(function () {
+            if (!window.__haegel3dReady) {
+                var box = document.getElementById('load-error');
+                if (box) {
+                    box.textContent = 'Gagal memuat aplikasi. Periksa koneksi internet Anda, lalu muat ulang halaman.';
+                    box.style.display = 'block';
+                }
+                var btn = document.getElementById('start-creating');
+                if (btn) {
+                    btn.textContent = 'Gagal memuat — ketuk untuk memuat ulang';
+                    btn.onclick = function () { location.reload(); };
+                }
+            }
+        }, 10000);
+    </script>
 </body>
 </html>

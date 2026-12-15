@@ -21,7 +21,9 @@ export async function exportGLTF() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        // Revoke ditunda: revoke seketika bisa membatalkan unduhan di
+        // beberapa browser sebelum data selesai dibaca.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
         console.error('Export error:', err);
         alert('Gagal mengexport GLTF: ' + err.message);

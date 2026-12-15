@@ -28,6 +28,8 @@ export function setupPostProcessing() {
         type: THREE.HalfFloatType
     });
     state.composer = new EffectComposer(renderer, rt);
+    // Samakan pixelRatio composer dengan renderer sejak awal
+    state.composer.setPixelRatio(renderer.getPixelRatio());
     state.composer.addPass(new RenderPass(scene, camera));
 
     state.bloomPass = new UnrealBloomPass(

@@ -5,3 +5,5 @@
 - `THREE.NeutralToneMapping` tidak ada di three r160 (baru r162+) — opsi tone mapping dibuat kondisional; nilai tak dikenal di `applyPostProcessing` jatuh ke ACES.
 - `onWindowResize` tidak boleh me-reset posisi kamera (OrbitControls yang mengelolanya).
 - Sinkronisasi GUI memakai `gui.controllersRecursive()` (lil-gui 0.19.2), bukan iterasi manual `folders`.
+- `EffectComposer` punya pixelRatio sendiri — samakan dengan renderer di `setupPostProcessing` dan tiap `onWindowResize`, kalau tidak output blur setelah resize.
+- `main.js` memasang `window.__haegel3dReady`; watchdog inline di `index.html` menampilkan pesan bila modul gagal dimuat (CDN mati) setelah 10 detik. Kegagalan `init()` (WebGL tidak tersedia) ditangkap try/catch dan tombol berubah jadi "muat ulang".

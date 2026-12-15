@@ -72,7 +72,9 @@ export function animate() {
     requestAnimationFrame(animate);
 
     const { character, controls, renderer, scene, camera, params } = state;
-    if (!character || !renderer) return;
+    // Guard params juga: destructure params.idleAnimation pada params null
+    // akan crash di tiap frame (mis. bila init gagal di tengah jalan).
+    if (!character || !renderer || !params) return;
 
     // Perbarui OrbitControls (diperlukan agar damping aktif)
     if (controls) {
@@ -110,6 +112,9 @@ export function onWindowResize() {
     state.camera.updateProjectionMatrix();
     state.renderer.setSize(width, height);
     if (state.composer) {
+        // EffectComposer punya pixelRatio sendiri; tanpa ini output
+        // post-processing menjadi blur setelah resize pertama.
+        state.composer.setPixelRatio(state.renderer.getPixelRatio());
         state.composer.setSize(width, height);
     }
 
