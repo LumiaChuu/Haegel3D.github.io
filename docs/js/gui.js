@@ -16,8 +16,14 @@ export function setupGUI() {
     // Buat tombol toggle
     const toggleButton = document.createElement('button');
     toggleButton.id = 'toggle-gui';
-    toggleButton.textContent = 'Buka/Tutup Kontrol';
-    toggleButton.addEventListener('click', toggleGUI);
+    toggleButton.textContent = '⚙️ Buka Kontrol';
+    // Klik yang mengikuti akhir drag harus diabaikan. Dipakai flag karena
+    // stopPropagation tidak menghentikan listener lain di elemen yang sama.
+    let suppressClick = false;
+    toggleButton.addEventListener('click', () => {
+        if (suppressClick) { suppressClick = false; return; }
+        toggleGUI();
+    });
     guiContainer.insertBefore(toggleButton, guiContainer.firstChild);
 
     // Panel bisa digeser ke posisi mana pun (sentuhan & mouse) agar tidak
@@ -25,6 +31,7 @@ export function setupGUI() {
     // tetap memicu toggle buka/tutup.
     let drag = null;
     toggleButton.addEventListener('pointerdown', (e) => {
+        suppressClick = false;
         const rect = guiContainer.getBoundingClientRect();
         drag = {
             startX: e.clientX, startY: e.clientY,
@@ -53,13 +60,10 @@ export function setupGUI() {
     });
     toggleButton.addEventListener('pointerup', (e) => {
         if (!drag || e.pointerId !== drag.pointerId) return;
-        const wasDrag = drag.moved;
+        // Drag berakhir: abaikan klik berikutnya agar panel tidak ikut
+        // tertutup/terbuka setelah digeser.
+        if (drag.moved) suppressClick = true;
         drag = null;
-        // Drag berakhir: cegah klik toggle ikut terpicu
-        if (wasDrag) {
-            e.preventDefault();
-            toggleButton.addEventListener('click', (ev) => ev.stopPropagation(), { once: true });
-        }
     });
     toggleButton.addEventListener('pointercancel', () => { drag = null; });
 
@@ -181,9 +185,9 @@ export function toggleGUI() {
     const toggleButton = document.getElementById('toggle-gui');
     if (guiElement.style.display === 'none') {
         guiElement.style.display = 'block';
-        toggleButton.textContent = 'Tutup Kontrol';
+        toggleButton.textContent = '⚙️ Tutup Kontrol';
     } else {
         guiElement.style.display = 'none';
-        toggleButton.textContent = 'Buka Kontrol';
+        toggleButton.textContent = '⚙️ Buka Kontrol';
     }
 }

@@ -84,6 +84,8 @@ p {
 
 #gui-container {
     position: absolute;
+    /* Di atas canvas & elemen lain di dalam #container */
+    z-index: 20;
     top: 20px;
     right: 20px;
     max-height: calc(100vh - 100px);
