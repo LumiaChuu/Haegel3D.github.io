@@ -1,0 +1,103 @@
+// Simpan / muat / reset preset konfigurasi ke localStorage.
+
+import { state, STORAGE_KEY, getDefaultParams, updateGUIControls } from './state.js';
+import { hexColorToInt, setPartsColor, setPartsVisible, forEachPartMaterial, getAllPartMeshes, isSameShape, changeShape, updateShadows } from './character.js';
+import { changeTexture } from './textures.js';
+import { applyEnvironment } from './environment.js';
+import { applyPostProcessing } from './postprocessing.js';
+
+export function savePreset() {
+    try {
+        const preset = { ...state.params };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(preset));
+        alert('Preset berhasil disimpan!');
+    } catch (err) {
+        console.error('Gagal menyimpan preset:', err);
+        alert('Gagal menyimpan preset: ' + err.message);
+    }
+}
+
+export function loadPreset() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) {
+            alert('Belum ada preset tersimpan. Silakan simpan preset terlebih dahulu.');
+            return false;
+        }
+        const preset = JSON.parse(saved);
+        // Merge dengan params saat ini
+        Object.assign(state.params, preset);
+        applyPreset();
+        updateGUIControls();
+        alert('Preset berhasil dimuat!');
+        return true;
+    } catch (err) {
+        console.error('Gagal memuat preset:', err);
+        alert('Gagal memuat preset: ' + err.message);
+        return false;
+    }
+}
+
+// Kembalikan semua pengaturan ke default (preset tersimpan di localStorage tidak dihapus)
+export function resetToDefaults() {
+    if (!confirm('Reset semua pengaturan ke default? Perubahan yang belum disimpan akan hilang.')) {
+        return;
+    }
+    Object.assign(state.params, getDefaultParams());
+    applyPreset();
+    updateGUIControls();
+}
+
+// Terapkan seluruh `params` ke karakter, lighting, dan background
+export function applyPreset() {
+    const params = state.params;
+    const character = state.character;
+
+    // Transformasi
+    character.scale.set(params.scaleX, params.scaleY, params.scaleZ);
+    character.rotation.set(params.rotateX, params.rotateY, params.rotateZ);
+    character.position.set(params.positionX, params.positionY, params.positionZ);
+
+    // Material (semua bagian tubuh)
+    setPartsColor(['body'], params.color);
+    forEachPartMaterial((material) => {
+        material.wireframe = params.wireframe;
+        material.roughness = params.roughness;
+        material.metalness = params.metalness;
+        material.emissive.setHex(hexColorToInt(params.emissive));
+        material.emissiveIntensity = params.emissiveIntensity;
+    });
+
+    // Warna per bagian tubuh (preset lama tanpa field ini memakai params.color)
+    setPartsColor(['head'], params.headColor || params.color);
+    setPartsColor(['armLeft', 'armRight'], params.armsColor || params.color);
+    setPartsColor(['legLeft', 'legRight'], params.legsColor || params.color);
+
+    // Visibilitas per bagian tubuh (preset lama: semua tampil)
+    setPartsVisible(['head'], params.showHead !== false);
+    setPartsVisible(['armLeft', 'armRight'], params.showArms !== false);
+    setPartsVisible(['legLeft', 'legRight'], params.showLegs !== false);
+
+    // Texture
+    changeTexture(params.texture);
+
+    // Shape badan: hanya geometry badan yang diganti bila berbeda
+    if (!isSameShape(params.shape)) {
+        changeShape(params.shape);
+    }
+
+    // Shadow (semua bagian tubuh)
+    getAllPartMeshes().forEach((mesh) => {
+        mesh.castShadow = params.castShadow;
+        mesh.receiveShadow = params.receiveShadow;
+    });
+    updateShadows();
+
+    // Lighting, environment & background
+    state.ambientLight.intensity = params.lightIntensity;
+    state.directionalLight.intensity = params.lightIntensity;
+    if (typeof params.envIntensity !== 'number') params.envIntensity = 1;
+    applyEnvironment();
+    applyPostProcessing();
+    state.scene.background.setHex(parseInt(params.backgroundColor.replace('#', '0x')));
+}

@@ -1,0 +1,140 @@
+// Panel kontrol lil-gui: semua folder pengaturan + tombol toggle.
+
+import GUI from 'lil-gui';
+import { state, getDefaultParams, updateGUIControls } from './state.js';
+import { hexColorToInt, setPartsColor, setPartsVisible, forEachPartMaterial, getAllPartMeshes, changeShape, updateShadows } from './character.js';
+import { changeTexture } from './textures.js';
+import { applyEnvironment } from './environment.js';
+import { applyPostProcessing } from './postprocessing.js';
+import { exportGLTF } from './exporter.js';
+import { savePreset, loadPreset, resetToDefaults } from './preset.js';
+
+export function setupGUI() {
+    const guiContainer = document.getElementById('gui-container');
+
+    // Buat tombol toggle
+    const toggleButton = document.createElement('button');
+    toggleButton.id = 'toggle-gui';
+    toggleButton.textContent = 'Buka/Tutup Kontrol';
+    toggleButton.addEventListener('click', toggleGUI);
+    guiContainer.insertBefore(toggleButton, guiContainer.firstChild);
+
+    // Setup lil-gui di dalam #gui (bukan autoPlace ke body)
+    state.gui = new GUI({ container: document.getElementById('gui'), title: 'Kontrol' });
+    state.params = getDefaultParams();
+    const params = state.params;
+
+    const transformFolder = state.gui.addFolder('Transform');
+    transformFolder.add(params, 'scaleX', 0.1, 2).name('Scale X').onChange((value) => state.character.scale.x = value);
+    transformFolder.add(params, 'scaleY', 0.1, 2).name('Scale Y').onChange((value) => state.character.scale.y = value);
+    transformFolder.add(params, 'scaleZ', 0.1, 2).name('Scale Z').onChange((value) => state.character.scale.z = value);
+    transformFolder.add(params, 'rotateX', 0, Math.PI * 2).name('Rotate X').onChange((value) => state.character.rotation.x = value);
+    transformFolder.add(params, 'rotateY', 0, Math.PI * 2).name('Rotate Y').onChange((value) => state.character.rotation.y = value);
+    transformFolder.add(params, 'rotateZ', 0, Math.PI * 2).name('Rotate Z').onChange((value) => state.character.rotation.z = value);
+    transformFolder.add(params, 'positionX', -5, 5).name('Position X').onChange((value) => state.character.position.x = value);
+    transformFolder.add(params, 'positionY', -5, 5).name('Position Y').onChange((value) => state.character.position.y = value);
+    transformFolder.add(params, 'positionZ', -5, 5).name('Position Z').onChange((value) => state.character.position.z = value);
+
+    const materialFolder = state.gui.addFolder('Material');
+    // Color utama = badan. Mengubahnya juga menyelaraskan warna kepala/tangan/kaki.
+    materialFolder.addColor(params, 'color').name('Color (Badan)').onChange((value) => {
+        setPartsColor(['body'], value);
+        params.headColor = value;
+        params.armsColor = value;
+        params.legsColor = value;
+        setPartsColor(['head', 'armLeft', 'armRight', 'legLeft', 'legRight'], value);
+        updateGUIControls();
+    });
+    materialFolder.add(params, 'wireframe').name('Wireframe').onChange((value) => forEachPartMaterial((m) => m.wireframe = value));
+    materialFolder.add(params, 'roughness', 0, 1).name('Roughness').onChange((value) => forEachPartMaterial((m) => m.roughness = value));
+    materialFolder.add(params, 'metalness', 0, 1).name('Metalness').onChange((value) => forEachPartMaterial((m) => m.metalness = value));
+    materialFolder.addColor(params, 'emissive').name('Emissive').onChange((value) => forEachPartMaterial((m) => m.emissive.setHex(hexColorToInt(value))));
+    materialFolder.add(params, 'emissiveIntensity', 0, 3).name('Emissive Intensity').onChange((value) => forEachPartMaterial((m) => m.emissiveIntensity = value));
+    materialFolder.add(params, 'texture', ['None', 'Wood', 'Metal', 'Brick']).name('Texture').onChange(changeTexture);
+
+    const shapeFolder = state.gui.addFolder('Shape');
+    shapeFolder.add(params, 'shape', ['Box', 'Sphere', 'Cone', 'Cylinder', 'Torus']).name('Shape (Badan)').onChange(changeShape);
+
+    const bodyPartsFolder = state.gui.addFolder('Bagian Tubuh');
+    bodyPartsFolder.add(params, 'showHead').name('Tampilkan Kepala').onChange((value) => setPartsVisible(['head'], value));
+    bodyPartsFolder.add(params, 'showArms').name('Tampilkan Tangan').onChange((value) => setPartsVisible(['armLeft', 'armRight'], value));
+    bodyPartsFolder.add(params, 'showLegs').name('Tampilkan Kaki').onChange((value) => setPartsVisible(['legLeft', 'legRight'], value));
+    bodyPartsFolder.addColor(params, 'headColor').name('Warna Kepala').onChange((value) => setPartsColor(['head'], value));
+    bodyPartsFolder.addColor(params, 'armsColor').name('Warna Tangan').onChange((value) => setPartsColor(['armLeft', 'armRight'], value));
+    bodyPartsFolder.addColor(params, 'legsColor').name('Warna Kaki').onChange((value) => setPartsColor(['legLeft', 'legRight'], value));
+
+    const lightingFolder = state.gui.addFolder('Lighting');
+    lightingFolder.add(params, 'lightIntensity', 0, 2).name('Light Intensity').onChange((value) => {
+        state.ambientLight.intensity = value;
+        state.directionalLight.intensity = value;
+    });
+    lightingFolder.addColor(params, 'backgroundColor').name('Background Color').onChange((value) => {
+        state.scene.background.setHex(parseInt(value.replace('#', '0x')));
+    });
+    lightingFolder.add(params, 'environment', ['Studio', 'Sunset', 'Forest', 'None']).name('Environment (HDRI)').onChange(applyEnvironment);
+    lightingFolder.add(params, 'envIntensity', 0, 2).name('Env Intensity').onChange((value) => {
+        forEachPartMaterial((m) => m.envMapIntensity = value);
+    });
+
+    const effectsFolder = state.gui.addFolder('Effects');
+    effectsFolder.add(params, 'autoRotate').name('Auto Rotate');
+    effectsFolder.add(params, 'autoRotateSpeed', 0, 5).name('Rotation Speed');
+    effectsFolder.add(params, 'idleAnimation').name('Idle Animation (Napas)');
+    effectsFolder.add(params, 'idleSpeed', 0.1, 3).name('Idle Speed');
+    effectsFolder.add(params, 'idleAmplitude', 0, 0.3).name('Idle Amplitude');
+    effectsFolder.add(params, 'castShadow').name('Cast Shadow').onChange((value) => {
+        getAllPartMeshes().forEach((mesh) => mesh.castShadow = value);
+        updateShadows();
+    });
+    effectsFolder.add(params, 'receiveShadow').name('Receive Shadow').onChange((value) => {
+        getAllPartMeshes().forEach((mesh) => mesh.receiveShadow = value);
+        updateShadows();
+    });
+
+    const postFolder = state.gui.addFolder('Post-Processing');
+    postFolder.add(params, 'postProcessing').name('Aktifkan Post-Processing');
+    postFolder.add(params, 'bloom').name('Bloom').onChange(applyPostProcessing);
+    postFolder.add(params, 'bloomStrength', 0, 3).name('Bloom Strength').onChange(applyPostProcessing);
+    postFolder.add(params, 'bloomRadius', 0, 1).name('Bloom Radius').onChange(applyPostProcessing);
+    postFolder.add(params, 'bloomThreshold', 0, 1).name('Bloom Threshold').onChange(applyPostProcessing);
+    postFolder.add(params, 'toneMapping', ['None', 'ACES', 'Reinhard', 'Cineon', 'Neutral']).name('Tone Mapping').onChange(applyPostProcessing);
+    postFolder.add(params, 'toneMappingExposure', 0, 2).name('Exposure').onChange(applyPostProcessing);
+
+    // Tambahkan folder Export
+    const exportFolder = state.gui.addFolder('Export');
+    exportFolder.add({ exportGLTF }, 'exportGLTF').name('Export GLTF');
+
+    // Tambahkan folder Preset
+    const presetFolder = state.gui.addFolder('Preset');
+    presetFolder.add({ savePreset }, 'savePreset').name('Simpan Preset');
+    presetFolder.add({ loadPreset }, 'loadPreset').name('Muat Preset');
+    presetFolder.add({ resetToDefaults }, 'resetToDefaults').name('Reset ke Default');
+
+    // Sembunyikan GUI awalnya
+    document.getElementById('gui').style.display = 'none';
+}
+
+export function updateGUIPosition() {
+    const guiContainer = document.getElementById('gui-container');
+    if (window.innerWidth <= 768) {
+        guiContainer.style.width = 'calc(100% - 20px)';
+        guiContainer.style.left = '10px';
+        guiContainer.style.right = '10px';
+    } else {
+        guiContainer.style.width = 'auto';
+        guiContainer.style.left = 'auto';
+        guiContainer.style.right = '20px';
+    }
+}
+
+export function toggleGUI() {
+    const guiElement = document.getElementById('gui');
+    const toggleButton = document.getElementById('toggle-gui');
+    if (guiElement.style.display === 'none') {
+        guiElement.style.display = 'block';
+        toggleButton.textContent = 'Tutup Kontrol';
+    } else {
+        guiElement.style.display = 'none';
+        toggleButton.textContent = 'Buka Kontrol';
+    }
+}

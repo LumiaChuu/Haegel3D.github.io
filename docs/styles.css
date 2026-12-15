@@ -100,20 +100,22 @@ p {
     overflow-y: auto;
 }
 
-.dg {
-    font: 12px 'Poppins', Arial, sans-serif !important;
+/* lil-gui (pengganti dat.GUI): sesuaikan font & lebar panel */
+.lil-gui {
+    font-family: 'Poppins', Arial, sans-serif !important;
+    --width: 300px;
+    --font-size: 12px;
+    z-index: 10;
 }
 
-.dg .c input[type=text] {
-    font-size: 12px !important;
+.lil-gui.root > .title {
+    font-weight: bold;
 }
 
-.dg .c select {
-    font-size: 12px !important;
-}
-
-.dg .cr.function .property-name {
-    width: 100% !important;
+@media (max-width: 768px) {
+    .lil-gui {
+        --width: calc(100vw - 40px);
+    }
 }
 
 ::-webkit-scrollbar {
