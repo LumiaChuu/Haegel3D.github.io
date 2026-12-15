@@ -833,3 +833,81 @@ footer a:hover {
         max-height: min(20dvh, 175px) !important;
     }
 }
+
+
+/* Mobile Editor 2.0: switch between compact editor workspaces instead of
+   stacking every editor section over the 3D viewport. */
+.editor-tabs { display: none; }
+
+@media (max-width: 768px) {
+    #container > #editor-panel {
+        max-height: min(34dvh, 300px) !important;
+        padding: 7px !important;
+        overflow-y: auto !important;
+    }
+
+    #container > #editor-panel .editor-tabs {
+        position: sticky;
+        top: -7px;
+        z-index: 5;
+        display: flex;
+        gap: 5px;
+        padding: 3px 0 7px;
+        margin: -1px 0 5px;
+        background: rgba(15, 20, 32, 0.98);
+    }
+
+    #container > #editor-panel .editor-tab {
+        flex: 1;
+        min-width: 0;
+        min-height: 38px;
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 8px;
+        background: rgba(255,255,255,0.08);
+        color: #fff;
+        font: 600 0.72rem 'Poppins', sans-serif;
+        touch-action: manipulation;
+    }
+
+    #container > #editor-panel .editor-tab.active {
+        background: #2ecc71;
+        border-color: #2ecc71;
+        color: #10251a;
+    }
+
+    #container > #editor-panel .editor-section {
+        display: none;
+        margin: 0;
+    }
+
+    #container > #editor-panel .editor-section.mobile-active {
+        display: block;
+    }
+
+    #container > #editor-panel .editor-title {
+        position: static;
+        margin-bottom: 5px;
+        padding: 2px 1px;
+        background: transparent;
+    }
+
+    #container > #editor-panel .outliner-item {
+        min-height: 36px;
+        padding: 3px 6px;
+    }
+
+    #container > #editor-panel .outliner-eye {
+        min-width: 38px;
+        min-height: 38px;
+    }
+
+    #container > #editor-panel .editor-btn {
+        min-height: 38px;
+    }
+}
+
+@media (max-width: 380px) and (orientation: portrait) {
+    #container > #editor-panel {
+        max-height: min(32dvh, 255px) !important;
+    }
+}

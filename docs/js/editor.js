@@ -482,6 +482,37 @@ function buildEditorUI() {
                 'Duplikat: Shift+D · Hapus: Del · Undo: Ctrl+Z · Redo: Ctrl+Y<br>' +
                 'Depan: 1 · Samping: 3 · Atas: 7 · Frame: Home</div>' +
         '</div>';
+
+    const editorTabs = document.createElement('div');
+    editorTabs.className = 'editor-tabs';
+    editorTabs.setAttribute('role', 'tablist');
+    const sectionKeys = ['outliner', 'transform', 'view'];
+    const sectionLabels = ['Objek', 'Transform', 'Tampilan'];
+    const editorSections = [...panel.querySelectorAll('.editor-section')];
+    editorSections.forEach((section, index) => {
+        section.dataset.editorSection = sectionKeys[index];
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'editor-tab' + (index === 0 ? ' active' : '');
+        tab.textContent = sectionLabels[index];
+        tab.dataset.editorTab = sectionKeys[index];
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
+        tab.addEventListener('click', () => {
+            editorTabs.querySelectorAll('.editor-tab').forEach((button) => {
+                const active = button === tab;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            editorSections.forEach((item) => {
+                item.classList.toggle('mobile-active', item === section);
+            });
+        });
+        editorTabs.appendChild(tab);
+        section.classList.toggle('mobile-active', index === 0);
+    });
+    panel.insertBefore(editorTabs, panel.firstChild);
+
     container.appendChild(panel);
 
     outlinerEl = panel.querySelector('#outliner');

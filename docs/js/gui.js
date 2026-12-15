@@ -33,6 +33,7 @@ export function setupGUI() {
     // tetap memicu toggle buka/tutup.
     let drag = null;
     toggleButton.addEventListener('pointerdown', (e) => {
+        if (window.matchMedia('(max-width: 768px)').matches) return;
         suppressClick = false;
         const rect = guiContainer.getBoundingClientRect();
         drag = {
@@ -132,6 +133,33 @@ export function setupGUI() {
     bodyPartsFolder.addColor(params, 'armsColor').name('Warna Tangan').onChange((value) => setPartsColor(['armLeft', 'armRight'], value));
     bodyPartsFolder.addColor(params, 'legsColor').name('Warna Kaki').onChange((value) => setPartsColor(['legLeft', 'legRight'], value));
 
+
+    // Preset warna cepat untuk mempercepat kustomisasi karakter.
+    const paletteFolder = state.gui.addFolder('Palet Warna Cepat');
+    const applyPalette = (colors) => {
+        pushHistory();
+        params.color = colors.body;
+        params.headColor = colors.head;
+        params.armsColor = colors.arms;
+        params.legsColor = colors.legs;
+        setPartsColor(['body'], colors.body);
+        setPartsColor(['head'], colors.head);
+        setPartsColor(['armLeft', 'armRight'], colors.arms);
+        setPartsColor(['legLeft', 'legRight'], colors.legs);
+        updateGUIControls();
+    };
+    const palettes = {
+        mint: { body: '#36c98b', head: '#f5c9a5', arms: '#36c98b', legs: '#246b55' },
+        sunset: { body: '#ff8a65', head: '#ffd3a5', arms: '#f06292', legs: '#6c4b7e' },
+        ocean: { body: '#2196c9', head: '#b8e3ef', arms: '#42b7a5', legs: '#244b78' },
+        mono: { body: '#555b66', head: '#d9dde4', arms: '#858d9b', legs: '#303640' }
+    };
+    paletteFolder.add({ mint: () => applyPalette(palettes.mint) }, 'mint').name('Mint Fresh');
+    paletteFolder.add({ sunset: () => applyPalette(palettes.sunset) }, 'sunset').name('Sunset');
+    paletteFolder.add({ ocean: () => applyPalette(palettes.ocean) }, 'ocean').name('Ocean');
+    paletteFolder.add({ mono: () => applyPalette(palettes.mono) }, 'mono').name('Monochrome');
+
+
     const lightingFolder = state.gui.addFolder('Lighting');
     lightingFolder.add(params, 'lightIntensity', 0, 2).name('Light Intensity').onChange((value) => {
         state.ambientLight.intensity = value;
@@ -217,9 +245,9 @@ export function setupGUI() {
 export function updateGUIPosition() {
     const guiContainer = document.getElementById('gui-container');
     if (window.innerWidth <= 768) {
-        guiContainer.style.width = 'calc(100% - 20px)';
-        guiContainer.style.left = '10px';
-        guiContainer.style.right = '10px';
+        guiContainer.style.width = 'auto';
+        guiContainer.style.left = '8px';
+        guiContainer.style.right = '8px';
     } else {
         guiContainer.style.width = 'auto';
         guiContainer.style.left = 'auto';
